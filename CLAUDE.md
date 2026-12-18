@@ -27,11 +27,12 @@ Teleskopsoftware (Alpaca-Client) --HTTP/UDP--> Gateway (dieses Programm) --OPC U
 
 ## Projektstruktur (Ziel)
 ```
-docs/                      Spezifikationen (Excel-Listen, Aufbau, Mail) – nur lesen; Ausnahme: docs/STAND.md
+docs/                      Spezifikationen (Excel-Listen, Aufbau, Mail) – nur lesen; Ausnahmen: docs/STAND.md, docs/ALPACA-REFERENZ.md
 docs/STAND.md              Projektstand: wo wir stehen, was als Nächstes kommt, Entscheidungen, offene Fragen
 config/gateway.yaml        SPS-Adresse, NodeIds, Ports, MQTT – alles Konfigurierbare hier
 src/main/java/at/innovametall/orbyx/
   alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
+  api/         Eigene REST-API für kuppelspezifische Funktionen (Licht, Lüfter, ...) – Basis der späteren Kunden-Webseite
   dome/        Kuppel-Logik: Befehle, Einheiten, Status – kennt weder HTTP noch OPC UA
   plc/         OPC-UA-Client (Milo): Verbindung, Reconnect, Abos (Subscriptions), Status-Cache, Schreiben
   events/      CommandEvent + Verteiler (jeder Befehl an die SPS läuft hier durch)
@@ -52,7 +53,7 @@ scripts/       Alpyca-Testskripte, systemd-Unit
 4. **Nur-Lese-Modus** als Konfigurationsschalter (`plc.readOnly: true`): verweigert jedes Schreiben an die SPS.
 5. **Nie direkt gegen die echte SPS entwickeln oder testen.** Entwicklung und automatische Tests nur gegen
    den Simulator in `sim/`. Tests an der echten Anlage führt der Entwickler selbst durch.
-6. Die Schichten bleiben getrennt: `alpaca` spricht nur mit `dome`, `dome` nur mit `plc` (über ein Interface),
+6. Die Schichten bleiben getrennt: `alpaca` und `api` sprechen nur mit `dome`, `dome` nur mit `plc` (über ein Interface),
    damit alles einzeln testbar ist.
 7. Alpaca-Antworten strikt nach Spezifikation: `Value`, `ErrorNumber`, `ErrorMessage`, `ClientTransactionID`,
    `ServerTransactionID`. Nicht unterstützte Funktionen -> NotImplemented (0x400) + passende `Can...`-Eigenschaft false.
@@ -62,9 +63,16 @@ scripts/       Alpyca-Testskripte, systemd-Unit
    committen – damit jede Sitzung (Terminal oder App) weiß, wo wir stehen.
 
 ## Alpaca-Geräte
+Referenz: `docs/ALPACA-REFERENZ.md` (Zusammenfassung von https://ascom-standards.org/api/ – v. a. „Dome Specific
+Methods“ – und der Struktur des Python-Clients alpyca https://ascom-standards.org/alpyca/alpacaclasses.html,
+an der sich der Aufbau im Java-Code orientiert: Basisklasse für gemeinsame Methoden, Unterklasse je Gerät,
+Exceptions mit fester Fehlernummer).
+
 - **Dome/0**: Drehen (Azimut), Shutter, Home, Abort, Status. Ziel: ConformU ohne Fehler.
 - **Switch/0**: Licht Kuppel weiß/rot, Licht Container weiß/rot, Lüfter, Heizung, Local/Remote.
-  Temperatur/Luftfeuchtigkeit als Nur-Lese-Werte.
+  Temperatur/Luftfeuchtigkeit als Nur-Lese-Werte. Damit Astronomieprogramme (z. B. N.I.N.A.) das auch schalten können.
+- **Eigene REST-API (`api/`)**: dieselben kuppelspezifischen Funktionen über eigene Methoden, später Grundlage einer
+  Webseite für die Kunden. Switch/0 und eigene API nutzen dieselbe Logik in `dome` – keine doppelte Implementierung.
 - `Action`/`SupportedActions` nur für Sonderfälle (z. B. Reset, Demo-Modus).
 - **Keine Alpaca-Discovery** (kein UDP-Port 32227): IP und Port des Gateways werden beim Kunden einmalig fest in
   der Teleskopsoftware eingetragen. Lauschadresse und Port stehen in `config/gateway.yaml` (`alpaca.bindAddress`,

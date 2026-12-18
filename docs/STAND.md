@@ -25,9 +25,11 @@
 2. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
    Livebit-Überwachung. Interface für `dome`.
 3. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
-4. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery).
-5. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
-6. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
+4. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
+   https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
+5. **`api`**: eigene REST-API für Licht, Lüfter, Heizung usw. (Grundlage der späteren Kunden-Webseite).
+6. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
+7. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
 ## Entscheidungen
 - 2026-12-18: Hauptbranch heißt `main` (GitHub: InnovaPaul/kuppel-gateway, `master` gelöscht).
@@ -40,6 +42,11 @@
 - 2026-12-18: Die vier vermutlich falsch kopierten `IN_Steuerung`-Variablen stehen nicht in `gateway.yaml`.
 - 2026-12-18: **Keine Alpaca-Discovery.** IP und Port werden beim Kunden einmalig fest in der Teleskopsoftware
   eingetragen. Paket `discovery` entfernt; Config hat `alpaca.bindAddress` (Standard `0.0.0.0`) und `alpaca.httpPort`.
+- 2026-12-18: Kuppelspezifisches (Licht, Lüfter, Heizung, Local/Remote) gibt es **zweimal**: als Alpaca **Switch/0**
+  (für Astronomieprogramme) und über eine **eigene REST-API** (Paket `api`, später Kunden-Webseite). Beide nutzen
+  dieselbe Logik in `dome`.
+- 2026-12-18: Aufbau des Alpaca-Codes nach Vorbild alpyca (Basisklasse + Gerät, Exceptions mit Fehlernummer).
+  Zusammenfassung der API in `docs/ALPACA-REFERENZ.md`.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -50,6 +57,7 @@
 - Demo-Modus: Befehl oder Rückmeldung? Digitalausgänge 1–8 noch nötig?
 - OPC-UA-Sicherheit (Policy, Benutzer, Zertifikate)
 - MQTT-Broker und Topic-Format
+- Eigene REST-API: Pfade/Format, Absicherung (Login?) – klären, wenn die Kunden-Webseite ansteht
 - Inhalt der Kick-off-Mail (`docs/KickOff Ascom.msg`) ist noch nicht ausgewertet (Outlook-Format, nur lokal).
 
 ## Hinweise für die Entwicklung
@@ -61,3 +69,4 @@
 - 2026-12-18: Phase 1 umgesetzt (Commit `7587bcd`), `docs/` ohne Mail eingecheckt (`8b2b84f`),
   nach GitHub gepusht, Branch `master` → `main` umbenannt, `STAND.md` angelegt.
 - 2026-12-18: Discovery gestrichen, `alpaca.bindAddress` in die Config aufgenommen (11 Tests grün).
+- 2026-12-18: Alpaca-API und alpyca ausgewertet → `docs/ALPACA-REFERENZ.md`; Entscheidung Switch/0 + eigene API.
