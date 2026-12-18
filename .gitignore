@@ -51,3 +51,6 @@ config/*.local.yaml
 ### Windows ###
 Thumbs.db
 desktop.ini
+
+### Dokumente (nur lokal) ###
+docs/*.msg
