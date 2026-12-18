@@ -1,0 +1,109 @@
+# Orbyx Kuppel-Gateway – Konfiguration
+#
+# Alle Adressen, NodeIds, Ports und Zugangsdaten stehen hier, nie im Code.
+# Passwörter nur über Umgebungsvariablen: "${NAME}" (Pflicht) oder "${NAME:-Standardwert}".
+#
+# PLATZHALTER: Die Werte unten zeigen auf den lokalen Simulator (sim/). Der DB_Ascom ist noch nicht final;
+# die NodeIds folgen dem Siemens-Schema ns=3;s="DB"."Struktur"."Variable" und müssen gegen den echten
+# DB (UaExpert) geprüft werden, bevor das Gateway an der Anlage läuft.
+
+plc:
+  endpointUrl: "opc.tcp://localhost:4840"
+  # Sicherer Standard: Schreiben an die SPS verweigern. Erst nach Prüfung bewusst auf false stellen.
+  readOnly: true
+  # OPC-UA-Sicherheit noch offen (Policy, Benutzer, Zertifikate) – vorerst ohne.
+  securityPolicy: "None"
+  username: ""
+  password: "${ORBYX_PLC_PASSWORD:-}"
+  requestTimeoutMs: 5000
+  # Wie lange OUT_Status.bLivebit unverändert sein darf, bevor die Verbindung als gestört gilt.
+  livebitTimeoutMs: 3000
+  nodes:
+    IN_Steuerung:
+      bLivebit: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLivebit"'
+      bBereit: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bBereit"'
+      bReset: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bReset"'
+      bStartPositionierungDrehen: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bStartPositionierungDrehen"'
+      bStoppPositionierungDrehen: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bStoppPositionierungDrehen"'
+      bStartPositionierungShutter: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bStartPositionierungShutter"'
+      bStoppPositionierungDrehenShutter: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bStoppPositionierungDrehenShutter"'
+      bDrehantriebNullen/Referenzieren: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bDrehantriebNullen/Referenzieren"'
+      bLüfterEin: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLüfterEin"'
+      bLichtKuppelWeißEinAus: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLichtKuppelWeißEinAus"'
+      bLichtKuppelRotEinAus: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLichtKuppelRotEinAus"'
+      bLichtContainerWeißEinAus: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLichtContainerWeißEinAus"'
+      bLichtContainerRotEinAus: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLichtContainerRotEinAus"'
+      bHeizungEin: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bHeizungEin"'
+      bLocalBetriebAnwählen: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLocalBetriebAnwählen"'
+      bRemoteBetriebAnwählen: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bRemoteBetriebAnwählen"'
+      bDemoModeEinAus: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bDemoModeEinAus"'
+      bShutter_open: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bShutter_open"'
+      bShutter_close: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bShutter_close"'
+      # Bewusst NICHT aufgeführt (vermutlich Kopierfehler im DB, Klärung offen):
+      # bLichtContainerRot, bHeizungEin/Aus, bLocalBetriebAktiv, bRemoteBetriebAktiv
+    IN_SollwerteDrehen:
+      diPositionDrehen: 'ns=3;s="DB_Ascom"."IN_SollwerteDrehen"."diPositionDrehen"'
+      iGeschwindigkeitDrehen: 'ns=3;s="DB_Ascom"."IN_SollwerteDrehen"."iGeschwindigkeitDrehen"'
+    IN_SollwerteShutter:
+      diPositionShutter: 'ns=3;s="DB_Ascom"."IN_SollwerteShutter"."diPositionShutter"'
+      iGeschwindigkeitShutter: 'ns=3;s="DB_Ascom"."IN_SollwerteShutter"."iGeschwindigkeitShutter"'
+    OUT_Status:
+      bLivebit: 'ns=3;s="DB_Ascom"."OUT_Status"."bLivebit"'
+      bBereit: 'ns=3;s="DB_Ascom"."OUT_Status"."bBereit"'
+      bSummenalarm: 'ns=3;s="DB_Ascom"."OUT_Status"."bSummenalarm"'
+      bSummenwarnung: 'ns=3;s="DB_Ascom"."OUT_Status"."bSummenwarnung"'
+      bDrehenBewegung: 'ns=3;s="DB_Ascom"."OUT_Status"."bDrehenBewegung"'
+      bDrehenInPosition: 'ns=3;s="DB_Ascom"."OUT_Status"."bDrehenInPosition"'
+      bShutterBewegung: 'ns=3;s="DB_Ascom"."OUT_Status"."bShutterBewegung"'
+      bShutterInPosition: 'ns=3;s="DB_Ascom"."OUT_Status"."bShutterInPosition"'
+      bDrehantriebGenullt/referenziert: 'ns=3;s="DB_Ascom"."OUT_Status"."bDrehantriebGenullt/referenziert"'
+      bLüfterEin/Aus: 'ns=3;s="DB_Ascom"."OUT_Status"."bLüfterEin/Aus"'
+      bSicherheitsluke: 'ns=3;s="DB_Ascom"."OUT_Status"."bSicherheitsluke"'
+      bNotHalt: 'ns=3;s="DB_Ascom"."OUT_Status"."bNotHalt"'
+      bWetterstation: 'ns=3;s="DB_Ascom"."OUT_Status"."bWetterstation"'
+      bLichtKuppelWeiß: 'ns=3;s="DB_Ascom"."OUT_Status"."bLichtKuppelWeiß"'
+      bLichtKuppelRot: 'ns=3;s="DB_Ascom"."OUT_Status"."bLichtKuppelRot"'
+      bLichtContainerWeiß: 'ns=3;s="DB_Ascom"."OUT_Status"."bLichtContainerWeiß"'
+      bLichtContainerRot: 'ns=3;s="DB_Ascom"."OUT_Status"."bLichtContainerRot"'
+      wAlarmword: 'ns=3;s="DB_Ascom"."OUT_Status"."wAlarmword"'
+      wWarnword: 'ns=3;s="DB_Ascom"."OUT_Status"."wWarnword"'
+      bHeizungEin/Aus: 'ns=3;s="DB_Ascom"."OUT_Status"."bHeizungEin/Aus"'
+      bLocalBetriebAktiv: 'ns=3;s="DB_Ascom"."OUT_Status"."bLocalBetriebAktiv"'
+      bRemoteBetriebAktiv: 'ns=3;s="DB_Ascom"."OUT_Status"."bRemoteBetriebAktiv"'
+    OUT_IstwerteDrehen:
+      diPositionDrehen: 'ns=3;s="DB_Ascom"."OUT_IstwerteDrehen"."diPositionDrehen"'
+      iGeschwindigkeitDrehen: 'ns=3;s="DB_Ascom"."OUT_IstwerteDrehen"."iGeschwindigkeitDrehen"'
+      bDrehenBewegung: 'ns=3;s="DB_Ascom"."OUT_IstwerteDrehen"."bDrehenBewegung"'
+      bDrehenInPosition: 'ns=3;s="DB_Ascom"."OUT_IstwerteDrehen"."bDrehenInPosition"'
+    OUT_IstwerteShutter:
+      diPositionShutter: 'ns=3;s="DB_Ascom"."OUT_IstwerteShutter"."diPositionShutter"'
+      iGeschwindigkeitShutter: 'ns=3;s="DB_Ascom"."OUT_IstwerteShutter"."iGeschwindigkeitShutter"'
+      bShutterBewegung: 'ns=3;s="DB_Ascom"."OUT_IstwerteShutter"."bShutterBewegung"'
+      bShutterInPosition: 'ns=3;s="DB_Ascom"."OUT_IstwerteShutter"."bShutterInPosition"'
+    OUT_IO:
+      iLuftfeuchtigkeitOben: 'ns=3;s="DB_Ascom"."OUT_IO"."iLuftfeuchtigkeitOben"'
+      iLuftfeuchtigkeitUnten: 'ns=3;s="DB_Ascom"."OUT_IO"."iLuftfeuchtigkeitUnten"'
+      iTemperaturOben: 'ns=3;s="DB_Ascom"."OUT_IO"."iTemperaturOben"'
+      iTemperaturUnten: 'ns=3;s="DB_Ascom"."OUT_IO"."iTemperaturUnten"'
+
+alpaca:
+  # HTTP-Port der Alpaca-API (11111 ist der übliche Alpaca-Standard)
+  httpPort: 11111
+  # UDP-Port der Alpaca-Discovery (von der Spezifikation festgelegt)
+  discoveryPort: 32227
+  serverName: "Orbyx Kuppel-Gateway"
+  manufacturer: "Innovametall"
+  location: "Sternwarte"
+
+mqtt:
+  # Abschaltbar; ein Broker-Ausfall darf die Steuerung nie beeinflussen.
+  enabled: false
+  brokerUrl: "tcp://localhost:1883"
+  clientId: "orbyx-kuppel-gateway"
+  # Topic-Format noch offen – später an die Istdaten-Nachrichten der SPS anpassen.
+  topicPrefix: "orbyx/kuppel/gateway"
+  qos: 1
+  username: ""
+  password: "${ORBYX_MQTT_PASSWORD:-}"
+  # Größe der Warteschlange für CommandEvents; bei Überlauf werden Meldungen verworfen und geloggt.
+  queueCapacity: 1000

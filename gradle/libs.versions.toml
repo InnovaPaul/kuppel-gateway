@@ -1,0 +1,23 @@
+[versions]
+milo = "1.2.0"
+javalin = "7.3.0"
+paho = "1.2.5"
+jackson = "2.23.1"
+logback = "1.6.10"
+junit = "5.14.5"
+shadow = "9.6.1"
+
+[libraries]
+milo-client = { module = "org.eclipse.milo:milo-sdk-client", version.ref = "milo" }
+javalin = { module = "io.javalin:javalin", version.ref = "javalin" }
+paho-mqtt = { module = "org.eclipse.paho:org.eclipse.paho.client.mqttv3", version.ref = "paho" }
+jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind" }
+jackson-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

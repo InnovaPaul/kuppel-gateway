@@ -1,0 +1,131 @@
+package at.innovametall.orbyx.config;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ConfigLoaderTest {
+
+    private static final String VALID = """
+            plc:
+              endpointUrl: "opc.tcp://localhost:4840"
+              readOnly: false
+              securityPolicy: "None"
+              password: "${PLC_PW}"
+              requestTimeoutMs: 5000
+              livebitTimeoutMs: 3000
+              nodes:
+                OUT_Status:
+                  bLivebit: 'ns=3;s="DB_Ascom"."OUT_Status"."bLivebit"'
+                  bNotHalt: 'ns=3;s="DB_Ascom"."OUT_Status"."bNotHalt"'
+            alpaca:
+              httpPort: 11111
+              discoveryPort: 32227
+              serverName: "Test"
+            mqtt:
+              enabled: true
+              brokerUrl: "tcp://localhost:1883"
+              clientId: "test"
+              topicPrefix: "test/kuppel"
+              qos: 1
+              password: "${MQTT_PW:-standard}"
+              queueCapacity: 10
+            """;
+
+    private static final Map<String, String> ENV = Map.of("PLC_PW", "geheim");
+
+    private static ConfigLoader loader(Map<String, String> env) {
+        return new ConfigLoader(env::get);
+    }
+
+    @Test
+    void laedtGueltigeKonfiguration() throws ConfigException {
+        GatewayConfig config = loader(ENV).parse(VALID);
+
+        assertEquals("opc.tcp://localhost:4840", config.plc().endpointUrl());
+        assertFalse(config.plc().readOnly());
+        assertEquals("ns=3;s=\"DB_Ascom\".\"OUT_Status\".\"bLivebit\"",
+                config.plc().nodes().get("OUT_Status").get("bLivebit"));
+        assertEquals(2, config.plc().nodeCount());
+        assertEquals(11111, config.alpaca().httpPort());
+        assertEquals(32227, config.alpaca().discoveryPort());
+        assertTrue(config.mqtt().enabled());
+        assertEquals(1, config.mqtt().qos());
+    }
+
+    @Test
+    void ersetztUmgebungsvariablenUndStandardwerte() throws ConfigException {
+        GatewayConfig config = loader(ENV).parse(VALID);
+        assertEquals("geheim", config.plc().password());
+        assertEquals("standard", config.mqtt().password());
+
+        config = loader(Map.of("PLC_PW", "x", "MQTT_PW", "aus-env")).parse(VALID);
+        assertEquals("aus-env", config.mqtt().password());
+    }
+
+    @Test
+    void fehlendeUmgebungsvariableIstFehler() {
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(Map.of()).parse(VALID));
+        assertTrue(e.getMessage().contains("PLC_PW"), e.getMessage());
+    }
+
+    @Test
+    void passwortErscheintNichtImToString() throws ConfigException {
+        GatewayConfig config = loader(ENV).parse(VALID);
+        assertFalse(config.plc().toString().contains("geheim"));
+        assertFalse(config.mqtt().toString().contains("standard"));
+    }
+
+    @Test
+    void nurLeseModusIstStandardWennNichtAngegeben() throws ConfigException {
+        String yaml = VALID.replace("  readOnly: false\n", "");
+        assertTrue(loader(ENV).parse(yaml).plc().readOnly());
+    }
+
+    @Test
+    void ungueltigerPortWirdAbgelehnt() {
+        String yaml = VALID.replace("httpPort: 11111", "httpPort: 70000");
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+        assertTrue(e.getMessage().contains("alpaca.httpPort"), e.getMessage());
+    }
+
+    @Test
+    void fehlendePflichtfelderWerdenAlleGemeldet() {
+        String yaml = VALID
+                .replace("  endpointUrl: \"opc.tcp://localhost:4840\"\n", "")
+                .replace("  requestTimeoutMs: 5000\n", "");
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+        assertTrue(e.getMessage().contains("plc.endpointUrl"), e.getMessage());
+        assertTrue(e.getMessage().contains("plc.requestTimeoutMs"), e.getMessage());
+    }
+
+    @Test
+    void leereNodeIdWirdAbgelehnt() {
+        String yaml = VALID.replace("'ns=3;s=\"DB_Ascom\".\"OUT_Status\".\"bNotHalt\"'", "''");
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+        assertTrue(e.getMessage().contains("plc.nodes.OUT_Status.bNotHalt"), e.getMessage());
+    }
+
+    @Test
+    void unbekannterSchluesselIstFehler() {
+        String yaml = VALID.replace("readOnly: false", "readOnyl: false");
+        assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+    }
+
+    @Test
+    void mitgelieferteGatewayYamlIstGueltigUndSicher() throws ConfigException {
+        // Gradle führt Tests im Projektverzeichnis aus.
+        GatewayConfig config = loader(Map.of()).load(Path.of("config", "gateway.yaml"));
+        assertTrue(config.plc().readOnly(), "Ausgelieferte Konfiguration muss im Nur-Lese-Modus sein");
+        assertFalse(config.mqtt().enabled());
+        assertTrue(config.plc().nodes().get("OUT_Status").containsKey("bLivebit"));
+        assertFalse(config.plc().nodes().get("IN_Steuerung").containsKey("bLocalBetriebAktiv"),
+                "Variablen mit vermutlichem Kopierfehler dürfen nicht konfiguriert sein");
+    }
+}

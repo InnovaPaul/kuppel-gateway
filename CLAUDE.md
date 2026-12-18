@@ -1,0 +1,121 @@
+# Orbyx Kuppel-Gateway
+
+## Ziel
+Das Gateway macht unsere Sternwarten-Kuppel für jede Teleskopsoftware als **ASCOM-Alpaca-Gerät** ansprechbar.
+Es übersetzt Alpaca-Befehle (HTTP/JSON) per **OPC UA** in Variablen der Kuppel-SPS (Siemens S7-1500) und meldet
+den Status zurück. Bisher war die Kuppel nur per CAN-Bus mit ASA-Teleskopen nutzbar; das Gateway macht sie
+unabhängig vom Teleskop verkaufbar.
+
+```
+Teleskopsoftware (Alpaca-Client) --HTTP/UDP--> Gateway (dieses Programm) --OPC UA--> SPS S7-1500 --> Kuppel
+                                                     \--MQTT--> MQTT-Broker (Protokoll aller Befehle)
+```
+
+## Technik
+- Java 21, Gradle (Kotlin DSL, Wrapper), Paket `at.innovametall.orbyx`
+- OPC UA Client: Eclipse Milo (Lizenz EPL 2.0, kommerziell nutzbar)
+- REST-Server: Javalin (oder ein anderer leichter Server, nicht Spring Boot)
+- MQTT: Eclipse Paho oder HiveMQ-Client
+- Tests: JUnit 5
+- Ziel-Laufzeit: Linux-Rechner (Gateway), als systemd-Dienst, ein einzelnes ausführbares JAR
+- Entwicklung: Windows, IntelliJ IDEA
+
+## Befehle
+- Bauen: `.\gradlew.bat build` (Windows) bzw. `./gradlew build` (Linux)
+- Tests: `.\gradlew.bat test`
+- Nach jeder Änderung Tests laufen lassen; nur mit grünen Tests committen.
+
+## Projektstruktur (Ziel)
+```
+docs/                      Spezifikationen (Excel-Listen, Aufbau, Mail) – nur lesen
+config/gateway.yaml        SPS-Adresse, NodeIds, Ports, MQTT – alles Konfigurierbare hier
+src/main/java/at/innovametall/orbyx/
+  alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
+  discovery/   UDP-Responder Port 32227 ("alpacadiscovery1" -> {"AlpacaPort": <port>})
+  dome/        Kuppel-Logik: Befehle, Einheiten, Status – kennt weder HTTP noch OPC UA
+  plc/         OPC-UA-Client (Milo): Verbindung, Reconnect, Abos (Subscriptions), Status-Cache, Schreiben
+  events/      CommandEvent + Verteiler (jeder Befehl an die SPS läuft hier durch)
+  mqtt/        MQTT-Sender, hängt am Verteiler, asynchron
+  config/      Laden und Prüfen der Konfiguration
+src/test/java/...
+sim/           SPS-Simulator: OPC-UA-Server (Milo) mit denselben Variablen wie der echte DB
+scripts/       Alpyca-Testskripte, systemd-Unit
+```
+
+## Regeln (wichtig)
+1. **Sicherheit vor Bequemlichkeit.** Am Ende hängt eine echte, schwere Kuppel. Bei Verbindungsverlust,
+   unklarem Zustand oder Fehler: nichts bewegen, Fehler melden. Niemals Befehle "auf Verdacht" wiederholen.
+2. **MQTT darf die Steuerung nie blockieren oder zum Absturz bringen.** Asynchron über Warteschlange,
+   Broker-Ausfall wird nur geloggt.
+3. **Keine festen Adressen, NodeIds, Ports oder Zugangsdaten im Code** – alles in `config/gateway.yaml`,
+   Passwörter über Umgebungsvariablen.
+4. **Nur-Lese-Modus** als Konfigurationsschalter (`plc.readOnly: true`): verweigert jedes Schreiben an die SPS.
+5. **Nie direkt gegen die echte SPS entwickeln oder testen.** Entwicklung und automatische Tests nur gegen
+   den Simulator in `sim/`. Tests an der echten Anlage führt der Entwickler selbst durch.
+6. Die Schichten bleiben getrennt: `alpaca` spricht nur mit `dome`, `dome` nur mit `plc` (über ein Interface),
+   damit alles einzeln testbar ist.
+7. Alpaca-Antworten strikt nach Spezifikation: `Value`, `ErrorNumber`, `ErrorMessage`, `ClientTransactionID`,
+   `ServerTransactionID`. Nicht unterstützte Funktionen -> NotImplemented (0x400) + passende `Can...`-Eigenschaft false.
+8. Arbeitsweise: kleine, überprüfbare Schritte. Bei größeren Aufgaben erst einen Plan zeigen.
+
+## Alpaca-Geräte
+- **Dome/0**: Drehen (Azimut), Shutter, Home, Abort, Status. Ziel: ConformU ohne Fehler.
+- **Switch/0**: Licht Kuppel weiß/rot, Licht Container weiß/rot, Lüfter, Heizung, Local/Remote.
+  Temperatur/Luftfeuchtigkeit als Nur-Lese-Werte.
+- `Action`/`SupportedActions` nur für Sonderfälle (z. B. Reset, Demo-Modus).
+
+## SPS-Schnittstelle
+Referenz: kleine Kuppel mit **einem** Shutter. Quellen: `docs/Schnittstellenbeschreibung ASA_Kuppel_2026_05_21.xlsx`
+(CAN-Beschreibung) und `docs/Export DB_CAN[DB7].xlsx` (Struktur des heutigen DB_CAN = DB7).
+Der künftige **DB_Ascom** soll dieselben Variablennamen haben (noch nicht final – NodeIds deshalb nur in der Config).
+
+Strukturen im DB:
+- `IN_Steuerung` (Gateway -> SPS): bLivebit, bBereit, bReset, bStartPositionierungDrehen, bStoppPositionierungDrehen,
+  bStartPositionierungShutter, bStoppPositionierungDrehenShutter, bDrehantriebNullen/Referenzieren, bLüfterEin,
+  bLichtKuppelWeißEinAus, bLichtKuppelRotEinAus, bLichtContainerWeißEinAus, bLichtContainerRotEinAus, bHeizungEin,
+  bLocalBetriebAnwählen, bRemoteBetriebAnwählen (steigende Flanke), bDemoModeEinAus, bShutter_open, bShutter_close
+- `IN_SollwerteDrehen`: diPositionDrehen (DInt, ° x 100), iGeschwindigkeitDrehen (Int, °/s x 100)
+- `IN_SollwerteShutter`: diPositionShutter (DInt, ° x 100), iGeschwindigkeitShutter (Int, °/s x 100)
+- `OUT_Status` (SPS -> Gateway): bLivebit, bBereit, bSummenalarm, bSummenwarnung, bDrehenBewegung, bDrehenInPosition,
+  bShutterBewegung, bShutterInPosition, bDrehantriebGenullt/referenziert, bLüfterEin/Aus, bSicherheitsluke
+  (0=offen), bNotHalt (0=ausgelöst), bWetterstation (0=nicht OK), Licht-Rückmeldungen, wAlarmword, wWarnword,
+  bHeizungEin/Aus, bLocalBetriebAktiv, bRemoteBetriebAktiv
+- `OUT_IstwerteDrehen`: diPositionDrehen (° x 100), iGeschwindigkeitDrehen, bDrehenBewegung, bDrehenInPosition
+- `OUT_IstwerteShutter`: diPositionShutter (° x 100), iGeschwindigkeitShutter, bShutterBewegung, bShutterInPosition
+- `OUT_IO`: iLuftfeuchtigkeitOben/Unten (% x 10), iTemperaturOben/Unten (°C x 10)
+
+**Nicht verwenden** (vermutlich Kopierfehler im DB, Klärung offen): in `IN_Steuerung` die Variablen
+bLichtContainerRot, bHeizungEin/Aus, bLocalBetriebAktiv, bRemoteBetriebAktiv.
+
+## Zuordnung Alpaca -> SPS (vorläufig)
+| Alpaca Dome | SPS |
+|---|---|
+| SlewToAzimuth(az) | IN_SollwerteDrehen.diPositionDrehen = round(az*100), dann bStartPositionierungDrehen |
+| AbortSlew | bStoppPositionierungDrehen (+ Shutter-Stopp) |
+| Azimuth | OUT_IstwerteDrehen.diPositionDrehen / 100 |
+| Slewing | bDrehenBewegung oder bShutterBewegung |
+| FindHome / AtHome | bDrehantriebNullen/Referenzieren / bDrehantriebGenullt/referenziert |
+| OpenShutter / CloseShutter | IN_Steuerung.bShutter_open / bShutter_close |
+| ShutterStatus (0 offen,1 zu,2 öffnet,3 schließt,4 Fehler) | aus bShutterBewegung, bShutterInPosition, diPositionShutter, Alarmen |
+| Connected / Fehler | OPC-UA-Verbindung, OUT_Status.bLivebit (toggelt 1 s), bBereit, bNotHalt, bSummenalarm |
+
+Der Shutter öffnet von unten nach oben.
+
+## MQTT (vorgesehen, abschaltbar)
+Jeder Befehl an die SPS wird als `CommandEvent` an MQTT gemeldet (QoS 1), auch abgelehnte mit Grund. Beispiel:
+`{"ts":"...","quelle":"alpaca","client":"192.168.10.23","befehl":"SlewToAzimuth","parameter":{"azimuth":180.0},
+"sps":{"diPositionDrehen":18000,"bStartPositionierungDrehen":true},"ergebnis":"ausgefuehrt"}`
+Topic-Struktur und Format später an die bestehenden Istdaten-Nachrichten der SPS anpassen.
+
+## Offene Punkte (nicht raten – nachfragen oder konfigurierbar lassen)
+- Handshake: Wer setzt Startbits zurück, wann?
+- Shutter offen/zu: Endschalter oder Positionswert?
+- Park-Position vorhanden?
+- Gateway-Livebit an die SPS und Verhalten bei Ausfall
+- Demo-Modus: Befehl oder Rückmeldung? Digitalausgänge 1–8 noch nötig?
+- OPC-UA-Sicherheit (Policy, Benutzer, Zertifikate)
+- MQTT-Broker und Topic-Format
+
+## Testwerkzeuge
+- UaExpert (OPC UA ansehen), ConformU (Alpaca-Konformität), ASCOM Alpaca Simulators (OmniSim),
+  Python `alpyca` für Testskripte, Mosquitto als lokaler MQTT-Broker.
