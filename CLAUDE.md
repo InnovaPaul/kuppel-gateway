@@ -27,7 +27,8 @@ Teleskopsoftware (Alpaca-Client) --HTTP/UDP--> Gateway (dieses Programm) --OPC U
 
 ## Projektstruktur (Ziel)
 ```
-docs/                      Spezifikationen (Excel-Listen, Aufbau, Mail) – nur lesen
+docs/                      Spezifikationen (Excel-Listen, Aufbau, Mail) – nur lesen; Ausnahme: docs/STAND.md
+docs/STAND.md              Projektstand: wo wir stehen, was als Nächstes kommt, Entscheidungen, offene Fragen
 config/gateway.yaml        SPS-Adresse, NodeIds, Ports, MQTT – alles Konfigurierbare hier
 src/main/java/at/innovametall/orbyx/
   alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
@@ -57,6 +58,9 @@ scripts/       Alpyca-Testskripte, systemd-Unit
 7. Alpaca-Antworten strikt nach Spezifikation: `Value`, `ErrorNumber`, `ErrorMessage`, `ClientTransactionID`,
    `ServerTransactionID`. Nicht unterstützte Funktionen -> NotImplemented (0x400) + passende `Can...`-Eigenschaft false.
 8. Arbeitsweise: kleine, überprüfbare Schritte. Bei größeren Aufgaben erst einen Plan zeigen.
+9. **Projektstand in `docs/STAND.md`.** Zu Beginn jeder Sitzung lesen. Nach jedem abgeschlossenen Schritt, jeder
+   Entscheidung und vor jedem Commit nachführen (Stand, nächste Schritte, Entscheidungen, offene Fragen) und mit
+   committen – damit jede Sitzung (Terminal oder App) weiß, wo wir stehen.
 
 ## Alpaca-Geräte
 - **Dome/0**: Drehen (Azimut), Shutter, Home, Abort, Status. Ziel: ConformU ohne Fehler.
