@@ -87,10 +87,11 @@ plc:
       iTemperaturUnten: 'ns=3;s="DB_Ascom"."OUT_IO"."iTemperaturUnten"'
 
 alpaca:
+  # Keine Alpaca-Discovery: IP und Port werden beim Kunden einmalig fest in der Teleskopsoftware eingetragen.
+  # Adresse, auf der das Gateway lauscht: "0.0.0.0" = alle Netzwerkkarten, oder die feste IP des Gateways.
+  bindAddress: "0.0.0.0"
   # HTTP-Port der Alpaca-API (11111 ist der übliche Alpaca-Standard)
   httpPort: 11111
-  # UDP-Port der Alpaca-Discovery (von der Spezifikation festgelegt)
-  discoveryPort: 32227
   serverName: "Orbyx Kuppel-Gateway"
   manufacturer: "Innovametall"
   location: "Sternwarte"

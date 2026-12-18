@@ -32,7 +32,6 @@ docs/STAND.md              Projektstand: wo wir stehen, was als Nächstes kommt,
 config/gateway.yaml        SPS-Adresse, NodeIds, Ports, MQTT – alles Konfigurierbare hier
 src/main/java/at/innovametall/orbyx/
   alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
-  discovery/   UDP-Responder Port 32227 ("alpacadiscovery1" -> {"AlpacaPort": <port>})
   dome/        Kuppel-Logik: Befehle, Einheiten, Status – kennt weder HTTP noch OPC UA
   plc/         OPC-UA-Client (Milo): Verbindung, Reconnect, Abos (Subscriptions), Status-Cache, Schreiben
   events/      CommandEvent + Verteiler (jeder Befehl an die SPS läuft hier durch)
@@ -67,6 +66,9 @@ scripts/       Alpyca-Testskripte, systemd-Unit
 - **Switch/0**: Licht Kuppel weiß/rot, Licht Container weiß/rot, Lüfter, Heizung, Local/Remote.
   Temperatur/Luftfeuchtigkeit als Nur-Lese-Werte.
 - `Action`/`SupportedActions` nur für Sonderfälle (z. B. Reset, Demo-Modus).
+- **Keine Alpaca-Discovery** (kein UDP-Port 32227): IP und Port des Gateways werden beim Kunden einmalig fest in
+  der Teleskopsoftware eingetragen. Lauschadresse und Port stehen in `config/gateway.yaml` (`alpaca.bindAddress`,
+  `alpaca.httpPort`).
 
 ## SPS-Schnittstelle
 Referenz: kleine Kuppel mit **einem** Shutter. Quellen: `docs/Schnittstellenbeschreibung ASA_Kuppel_2026_05_21.xlsx`

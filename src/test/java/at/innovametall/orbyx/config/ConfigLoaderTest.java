@@ -25,8 +25,8 @@ class ConfigLoaderTest {
                   bLivebit: 'ns=3;s="DB_Ascom"."OUT_Status"."bLivebit"'
                   bNotHalt: 'ns=3;s="DB_Ascom"."OUT_Status"."bNotHalt"'
             alpaca:
+              bindAddress: "192.168.10.5"
               httpPort: 11111
-              discoveryPort: 32227
               serverName: "Test"
             mqtt:
               enabled: true
@@ -54,7 +54,7 @@ class ConfigLoaderTest {
                 config.plc().nodes().get("OUT_Status").get("bLivebit"));
         assertEquals(2, config.plc().nodeCount());
         assertEquals(11111, config.alpaca().httpPort());
-        assertEquals(32227, config.alpaca().discoveryPort());
+        assertEquals("192.168.10.5", config.alpaca().bindAddress());
         assertTrue(config.mqtt().enabled());
         assertEquals(1, config.mqtt().qos());
     }
@@ -110,6 +110,13 @@ class ConfigLoaderTest {
         String yaml = VALID.replace("'ns=3;s=\"DB_Ascom\".\"OUT_Status\".\"bNotHalt\"'", "''");
         ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
         assertTrue(e.getMessage().contains("plc.nodes.OUT_Status.bNotHalt"), e.getMessage());
+    }
+
+    @Test
+    void fehlendeBindAdresseWirdAbgelehnt() {
+        String yaml = VALID.replace("  bindAddress: \"192.168.10.5\"\n", "");
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+        assertTrue(e.getMessage().contains("alpaca.bindAddress"), e.getMessage());
     }
 
     @Test

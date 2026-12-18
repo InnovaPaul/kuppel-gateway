@@ -150,8 +150,8 @@ public final class ConfigLoader {
         if (alpaca == null) {
             errors.add("Abschnitt 'alpaca' fehlt");
         } else {
+            requireText(errors, "alpaca.bindAddress", alpaca.bindAddress());
             requirePort(errors, "alpaca.httpPort", alpaca.httpPort());
-            requirePort(errors, "alpaca.discoveryPort", alpaca.discoveryPort());
             requireText(errors, "alpaca.serverName", alpaca.serverName());
         }
 

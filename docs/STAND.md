@@ -17,7 +17,7 @@
     unbekannte Schlüssel sind Fehler, Passwörter im Log maskiert.
   - Logback: Konsole + rollierende Datei (`LOG_DIR`, `LOG_LEVEL`).
   - `GatewayMain` lädt nur die Config und beendet sich – **noch keine Verbindung zur SPS**.
-  - Tests: `ConfigLoaderTest`, 10 Tests, alle grün.
+  - Tests: `ConfigLoaderTest`, 11 Tests, alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
 1. **SPS-Simulator in `sim/`**: OPC-UA-Server (Milo) mit denselben Variablen/NodeIds wie `gateway.yaml`,
@@ -25,7 +25,7 @@
 2. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
    Livebit-Überwachung. Interface für `dome`.
 3. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
-4. **`alpaca` + `discovery`**: Dome/0, Switch/0, Management-API, UDP-Discovery.
+4. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery).
 5. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
 6. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
@@ -38,6 +38,8 @@
 - 2026-12-18: JUnit 5 (5.14.x) statt der von IntelliJ vorgeschlagenen JUnit 6, wie in CLAUDE.md vorgegeben.
 - 2026-12-18: Fehlt `plc.readOnly` in der Config, gilt `true`. Unbekannte Config-Schlüssel sind ein Fehler.
 - 2026-12-18: Die vier vermutlich falsch kopierten `IN_Steuerung`-Variablen stehen nicht in `gateway.yaml`.
+- 2026-12-18: **Keine Alpaca-Discovery.** IP und Port werden beim Kunden einmalig fest in der Teleskopsoftware
+  eingetragen. Paket `discovery` entfernt; Config hat `alpaca.bindAddress` (Standard `0.0.0.0`) und `alpaca.httpPort`.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -58,3 +60,4 @@
 ## Protokoll
 - 2026-12-18: Phase 1 umgesetzt (Commit `7587bcd`), `docs/` ohne Mail eingecheckt (`8b2b84f`),
   nach GitHub gepusht, Branch `master` → `main` umbenannt, `STAND.md` angelegt.
+- 2026-12-18: Discovery gestrichen, `alpaca.bindAddress` in die Config aufgenommen (11 Tests grün).
