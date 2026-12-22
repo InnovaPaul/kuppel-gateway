@@ -100,11 +100,13 @@ final class SwitchGeraet extends AlpacaGeraet {
                 Schalter s = schalter(p);
                 double wert = p.zahl("Value");
                 schreibbarPruefen(s);
-                if (!(wert == s.min() || wert == s.max())) {
-                    throw AlpacaFehler.ungueltigerWert("Wert für " + s.name() + " muss " + s.min() + " oder "
-                            + s.max() + " sein: " + wert);
+                if (Double.isNaN(wert) || wert < s.min() || wert > s.max()) {
+                    throw AlpacaFehler.ungueltigerWert("Wert für " + s.name() + " muss zwischen " + s.min()
+                            + " und " + s.max() + " liegen: " + wert);
                 }
-                schalten(s, wert == s.max(), von);
+                // Zwischenwerte auf den nächsten Schritt runden (ASCOM; ConformU prüft das): 0/1-Schalter ab 0,5 ein
+                double gerundet = s.min() + Math.round((wert - s.min()) / s.schritt()) * s.schritt();
+                schalten(s, gerundet >= s.max(), von);
             }
             case "setswitchname" -> {
                 schalter(p);

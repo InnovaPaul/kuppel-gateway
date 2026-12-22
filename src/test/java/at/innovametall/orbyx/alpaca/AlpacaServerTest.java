@@ -270,7 +270,12 @@ class AlpacaServerTest {
         assertEquals(1.0, get("/api/v1/switch/0/getswitchvalue?Id=1").get("Value").asDouble());
         ok(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=0"));
         assertFalse(get("/api/v1/switch/0/getswitch?Id=1").get("Value").asBoolean());
-        fehler(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=0.5"), AlpacaFehler.INVALID_VALUE);
+        ok(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=0.75"));
+        assertEquals(1.0, get("/api/v1/switch/0/getswitchvalue?Id=1").get("Value").asDouble(), "auf 1 gerundet");
+        ok(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=0.25"));
+        assertEquals(0.0, get("/api/v1/switch/0/getswitchvalue?Id=1").get("Value").asDouble(), "auf 0 gerundet");
+        fehler(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=1.5"), AlpacaFehler.INVALID_VALUE);
+        fehler(put("/api/v1/switch/0/setswitchvalue", "Id=1&Value=-0.1"), AlpacaFehler.INVALID_VALUE);
 
         assertEquals(12.5, get("/api/v1/switch/0/getswitchvalue?Id=7").get("Value").asDouble(), 1e-9);
         assertTrue(get("/api/v1/switch/0/getswitch?Id=7").get("Value").asBoolean());

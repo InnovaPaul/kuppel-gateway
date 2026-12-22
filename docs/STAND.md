@@ -68,11 +68,13 @@
     DeviceState. Nicht unterstützt (Can… = false, 0x400): Park/SetPark/AtPark, Altitude, Sync, Slaved (lesen = false).
   - Switch/0 (11): 0–5 Licht Kuppel weiß/rot, Licht Container weiß/rot, Lüfter, Heizung; 6 Remote-Betrieb
     (schreibbar nur mit `remoteAnwaehlenErlaubt`); 7–10 Temperatur oben/unten, Feuchte oben/unten (nur lesen).
-    Kein Async (CanAsync = false), SetSwitchName → 0x400.
+    Kein Async (CanAsync = false), SetSwitchName → 0x400. SetSwitchValue rundet auf den nächsten Schritt (0/1-Schalter: ab 0,5 ein),
+    außerhalb von Min/Max → InvalidValue.
   - Tests: `AlpacaServerTest` (11, über HTTP mit `FakeSps`). Ende zu Ende mit curl gegen Simulator geprüft
     (Drehen auf 90°, Shutter öffnen, Licht, Temperatur, DeviceState, Absender im Log).
   - **ConformU 4.6 Dome/0 gegen den Simulator: keine Fehler, Warnungen oder Issues**, alle Antwortzeiten im Ziel
-    (2026-12-22). Switch/0 noch nicht geprüft.
+    (2026-12-22). Switch/0: keine Fehler; 18 Issues, weil SetSwitchValue Zwischenwerte (0,25 …) ablehnte statt auf
+    den nächsten Schritt zu runden – behoben, Wiederholung von ConformU Switch/0 steht aus.
   - **ConformU** (Windows): Gateway mit `plc.readOnly: false` gegen den Simulator starten. Gerät von Hand eintragen
     (Discovery findet absichtlich nichts): Alpaca, `127.0.0.1`, Port `11111`, Gerätenummer 0, Alpaca-Version 1.
     In den Einstellungen Shutter-Tests (`DomeOpenShutter`) bzw. Switch-Schalten (`SwitchEnableSet`) einschalten –
