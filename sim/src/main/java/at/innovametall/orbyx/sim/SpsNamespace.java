@@ -1,5 +1,7 @@
 package at.innovametall.orbyx.sim;
 
+import at.innovametall.orbyx.plc.VariablenTyp;
+
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
 import org.eclipse.milo.opcua.sdk.server.ManagedNamespaceWithLifecycle;

@@ -20,6 +20,8 @@ class ConfigLoaderTest {
               password: "${PLC_PW}"
               requestTimeoutMs: 5000
               livebitTimeoutMs: 3000
+              samplingIntervalMs: 100
+              reconnectDelayMs: 2000
               nodes:
                 OUT_Status:
                   bLivebit: 'ns=3;s="DB_Ascom"."OUT_Status"."bLivebit"'

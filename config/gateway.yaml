@@ -18,6 +18,13 @@ plc:
   requestTimeoutMs: 5000
   # Wie lange OUT_Status.bLivebit unverändert sein darf, bevor die Verbindung als gestört gilt.
   livebitTimeoutMs: 3000
+  # Abtast-/Sendeintervall des OPC-UA-Abonnements (alle Variablen)
+  samplingIntervalMs: 100
+  # Pause zwischen Verbindungsversuchen, solange die SPS nicht erreichbar ist
+  reconnectDelayMs: 2000
+  # Gateway-Livebit an die SPS (IN_Steuerung.bLivebit, wechselt jede Sekunde). Verhalten der SPS bei Ausfall ist
+  # noch offen – deshalb vorerst aus. Im Nur-Lese-Modus wird es ohnehin nicht geschrieben.
+  gatewayLivebit: false
   nodes:
     IN_Steuerung:
       bLivebit: 'ns=3;s="DB_Ascom"."IN_Steuerung"."bLivebit"'

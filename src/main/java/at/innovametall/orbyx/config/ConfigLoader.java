@@ -134,6 +134,8 @@ public final class ConfigLoader {
             requireText(errors, "plc.securityPolicy", plc.securityPolicy());
             requirePositive(errors, "plc.requestTimeoutMs", plc.requestTimeoutMs());
             requirePositive(errors, "plc.livebitTimeoutMs", plc.livebitTimeoutMs());
+            requirePositive(errors, "plc.samplingIntervalMs", plc.samplingIntervalMs());
+            requirePositive(errors, "plc.reconnectDelayMs", plc.reconnectDelayMs());
             if (plc.nodes().isEmpty()) {
                 errors.add("plc.nodes ist leer");
             }

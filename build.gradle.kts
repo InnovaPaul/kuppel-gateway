@@ -31,6 +31,8 @@ dependencies {
     // Logging (SLF4J-API kommt transitiv mit)
     implementation(libs.logback.classic)
 
+    // Tests laufen gegen den SPS-Simulator im selben Prozess (Regel 5: nie gegen die echte SPS)
+    testImplementation(project(":sim"))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.launcher)

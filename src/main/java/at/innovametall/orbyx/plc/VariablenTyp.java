@@ -1,4 +1,4 @@
-package at.innovametall.orbyx.sim;
+package at.innovametall.orbyx.plc;
 
 import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
@@ -47,6 +47,44 @@ public enum VariablenTyp {
             case DINT -> (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, zahl(wert)));
             case WORD -> ushort((int) Math.max(0, Math.min(0xFFFF, zahl(wert))));
         };
+    }
+
+    /**
+     * Strenge Umwandlung für Schreibzugriffe auf die SPS: falscher Typ oder Wert außerhalb des Wertebereichs
+     * ist ein Fehler (kein stilles Abschneiden).
+     *
+     * @throws IllegalArgumentException wenn der Wert nicht passt
+     */
+    public Object wandelnStreng(Object wert) {
+        if (wert == null) {
+            throw new IllegalArgumentException("Wert fehlt");
+        }
+        if (this == BOOL) {
+            if (wert instanceof Boolean) return wert;
+            throw new IllegalArgumentException("Bool erwartet, erhalten: " + wert);
+        }
+        if (!(wert instanceof Number || wert instanceof UShort)) {
+            throw new IllegalArgumentException("Zahl erwartet, erhalten: " + wert);
+        }
+        double d = wert instanceof UShort u ? u.intValue() : ((Number) wert).doubleValue();
+        if (d != Math.rint(d)) {
+            throw new IllegalArgumentException("Ganzzahl erwartet, erhalten: " + wert);
+        }
+        long l = (long) d;
+        long min = switch (this) {
+            case INT -> Short.MIN_VALUE;
+            case DINT -> Integer.MIN_VALUE;
+            default -> 0;
+        };
+        long max = switch (this) {
+            case INT -> Short.MAX_VALUE;
+            case DINT -> Integer.MAX_VALUE;
+            default -> 0xFFFF;
+        };
+        if (l < min || l > max) {
+            throw new IllegalArgumentException(name() + " außerhalb " + min + ".." + max + ": " + wert);
+        }
+        return wandeln(l);
     }
 
     private static long zahl(Object wert) {

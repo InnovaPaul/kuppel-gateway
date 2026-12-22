@@ -1,5 +1,7 @@
 package at.innovametall.orbyx.sim;
 
+import at.innovametall.orbyx.plc.VariablenTyp;
+
 import at.innovametall.orbyx.config.ConfigLoader;
 import at.innovametall.orbyx.sim.SimConfig.Ausloesung;
 import at.innovametall.orbyx.sim.SimConfig.Ruecksetzen;

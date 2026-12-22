@@ -1,5 +1,7 @@
 package at.innovametall.orbyx.sim;
 
+import at.innovametall.orbyx.plc.VariablenTyp;
+
 import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.UShort;
 
 import java.util.LinkedHashMap;

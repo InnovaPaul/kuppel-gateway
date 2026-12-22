@@ -3,16 +3,19 @@ package at.innovametall.orbyx;
 import at.innovametall.orbyx.config.ConfigException;
 import at.innovametall.orbyx.config.ConfigLoader;
 import at.innovametall.orbyx.config.GatewayConfig;
+import at.innovametall.orbyx.plc.MiloSps;
+import at.innovametall.orbyx.plc.Sps;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * Einstiegspunkt des Gateways.
  *
- * <p>Phase 1: lädt und prüft nur die Konfiguration und beendet sich wieder. Es wird keine Verbindung
- * zur SPS aufgebaut und nichts geschrieben.
+ * <p>Stand: lädt die Konfiguration und hält die Verbindung zur SPS (Zustandswechsel werden geloggt).
+ * Kuppel-Logik, Alpaca und Weboberfläche folgen. Beenden mit Strg+C bzw. {@code systemctl stop}.
  *
  * <p>Aufruf: {@code java -jar kuppel-gateway-all.jar [pfad/zu/gateway.yaml]}
  * (Standard: {@code config/gateway.yaml} im Arbeitsverzeichnis).
@@ -25,7 +28,7 @@ public final class GatewayMain {
     private GatewayMain() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         Path configFile = args.length > 0 ? Path.of(args[0]) : DEFAULT_CONFIG;
         LOG.info("Orbyx Kuppel-Gateway startet, Konfiguration: {}", configFile.toAbsolutePath());
 
@@ -44,6 +47,15 @@ public final class GatewayMain {
         if (config.plc().readOnly()) {
             LOG.warn("Nur-Lese-Modus aktiv: Schreiben an die SPS wird verweigert");
         }
-        LOG.info("Konfiguration geprüft. Weitere Dienste folgen in den nächsten Phasen.");
+
+        Sps sps = new MiloSps(config.plc());
+        CountDownLatch ende = new CountDownLatch(1);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            LOG.info("Gateway wird beendet");
+            sps.close();
+            ende.countDown();
+        }, "gateway-ende"));
+        sps.start();
+        ende.await();
     }
 }

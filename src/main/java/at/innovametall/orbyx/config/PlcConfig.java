@@ -14,6 +14,10 @@ import java.util.Map;
  * @param password         Passwort, nur über Umgebungsvariable gesetzt
  * @param requestTimeoutMs Zeitlimit für Lese-/Schreibanfragen
  * @param livebitTimeoutMs maximale Zeit ohne Wechsel von {@code OUT_Status.bLivebit}
+ * @param samplingIntervalMs Abtast-/Sendeintervall des OPC-UA-Abonnements
+ * @param reconnectDelayMs  Pause zwischen Verbindungsversuchen, solange keine Verbindung besteht
+ * @param gatewayLivebit    {@code true}: das Gateway toggelt jede Sekunde {@code IN_Steuerung.bLivebit}
+ *                          (nicht im Nur-Lese-Modus). Fehlt der Wert, gilt {@code false}.
  * @param nodes            NodeIds je Struktur im DB: Struktur -> (Variablenname -> NodeId)
  */
 public record PlcConfig(
@@ -24,11 +28,15 @@ public record PlcConfig(
         String password,
         Integer requestTimeoutMs,
         Integer livebitTimeoutMs,
+        Integer samplingIntervalMs,
+        Integer reconnectDelayMs,
+        Boolean gatewayLivebit,
         Map<String, Map<String, String>> nodes) {
 
     public PlcConfig {
         // Sicherheit vor Bequemlichkeit: ohne ausdrückliche Angabe wird nicht geschrieben.
         readOnly = readOnly == null || readOnly;
+        gatewayLivebit = gatewayLivebit != null && gatewayLivebit;
         username = username == null ? "" : username;
         password = password == null ? "" : password;
         nodes = nodes == null ? Map.of() : copyOrdered(nodes);
@@ -52,6 +60,8 @@ public record PlcConfig(
                 + ", securityPolicy=" + securityPolicy + ", username=" + username
                 + ", password=" + (password.isEmpty() ? "" : "***")
                 + ", requestTimeoutMs=" + requestTimeoutMs + ", livebitTimeoutMs=" + livebitTimeoutMs
+                + ", samplingIntervalMs=" + samplingIntervalMs + ", reconnectDelayMs=" + reconnectDelayMs
+                + ", gatewayLivebit=" + gatewayLivebit
                 + ", nodes=" + nodeCount() + "]";
     }
 }

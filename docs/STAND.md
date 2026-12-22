@@ -10,14 +10,25 @@
 - **Phase 1 (Projektgerüst) abgeschlossen** und auf GitHub (`main`).
   - Gradle mit Java 21, Versionskatalog `gradle/libs.versions.toml`, Fat-JAR über Shadow
     (`build/libs/kuppel-gateway-<version>-all.jar`).
-  - Paketstruktur nach CLAUDE.md angelegt; außer `config` sind die Pakete noch leer (nur `package-info.java`).
+  - Paketstruktur nach CLAUDE.md angelegt; `config` und `plc` sind umgesetzt, die übrigen noch leer.
   - `config/gateway.yaml` mit Platzhaltern: Simulator-Endpunkt, `readOnly: true`, 57 NodeIds im Schema
     `ns=3;s="DB_Ascom"."Struktur"."Variable"` (ungeprüft), MQTT abgeschaltet.
   - `ConfigLoader`: Umgebungsvariablen `${NAME}` / `${NAME:-Standard}`, Prüfung aller Werte,
     unbekannte Schlüssel sind Fehler, Passwörter im Log maskiert.
   - Logback: Konsole + rollierende Datei (`LOG_DIR`, `LOG_LEVEL`).
-  - `GatewayMain` lädt nur die Config und beendet sich – **noch keine Verbindung zur SPS**.
+  - `GatewayMain` lädt die Config, hält die SPS-Verbindung und loggt Zustandswechsel; läuft bis Strg+C.
   - Tests: `ConfigLoaderTest`, 11 Tests, alle grün.
+- **SPS-Anbindung (`plc`) fertig** – Interface `Sps` (für `dome`), Umsetzung `MiloSps`.
+  - Zustände: GETRENNT → VERBINDET (Sitzung steht, Werte gelesen) → VERBUNDEN (erst nach einem **echten**
+    Livebit-Wechsel) bzw. LIVEBIT_AUSGEFALLEN (Livebit > `plc.livebitTimeoutMs` unverändert). Nur VERBUNDEN = gültig.
+  - Erstverbindung mit Wiederholung alle `plc.reconnectDelayMs`, danach verbindet Milo neu; nach jeder Verbindung
+    alle Werte lesen + frisches Abonnement (`plc.samplingIntervalMs`). Verbindungsverlust: Werte sofort verworfen.
+  - `SpsAbbild`: unveränderliche Momentaufnahme mit `gueltig()`; `SpsBeobachter` für Wert-/Zustandsänderungen.
+  - Schreiben (`schreiben`, `schreibenNacheinander`): nur `IN_*`, nur bei VERBUNDEN, nie bei `readOnly`, strenge
+    Typprüfung ohne Abschneiden (`VariablenTyp.wandelnStreng`), seriell, keine Wiederholung, jedes Ergebnis geloggt.
+  - Gateway-Livebit an die SPS vorbereitet (`plc.gatewayLivebit`, Standard aus, nie im Nur-Lese-Modus).
+  - Tests: `MiloSpsTest` (8, gegen den Simulator im selben Prozess), alle grün. Ende-zu-Ende geprüft:
+    Gateway-JAR gegen Simulator-JAR auf Port 4840 → VERBUNDEN in < 0,5 s nach dem Abonnement.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
   - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
     (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
@@ -35,9 +46,8 @@
   - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
-   Livebit-Überwachung. Interface für `dome`.
-   **Danach: einfache Statusseite** (Weboberfläche, nur lesen) als Hilfe beim Entwickeln gegen den Simulator.
+1. **Einfache Statusseite** (Weboberfläche, nur lesen): Zustand der SPS-Verbindung und alle Werte live,
+   als Hilfe beim Entwickeln gegen den Simulator.
 2. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
 3. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
    https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
@@ -68,6 +78,11 @@
   **Vorerst ohne Login** (nur in abgeschottetem Netz betreiben); Befehle laufen über `dome` mit allen Sicherheitsprüfungen.
 - 2026-12-22: Simulator: Port 4840; Standard-Handshake „SPS setzt Startbits zurück, sobald sie den Befehl übernommen
   hat“ (Wechsel auf 0 = Quittung); Testwerte Shutter zu 0° / offen 90°, Drehen 3 °/s, Shutter 2 °/s.
+- 2026-12-22: SPS gilt erst nach einem echten Livebit-Wechsel als VERBUNDEN; Grenze `plc.livebitTimeoutMs` = 3000.
+  Gateway-Livebit an die SPS vorbereitet, aber standardmäßig aus, bis das Ausfallverhalten der SPS feststeht.
+  Schreiben ist strikt seriell (je Wert eine Anfrage), damit „erst Sollwert, dann Startbit“ garantiert ist.
+- 2026-12-22: `VariablenTyp` liegt im Gateway (`plc`), der Simulator nutzt dieselbe Klasse.
+  Gateway-Tests hängen vom Simulator ab (`testImplementation(project(":sim"))`).
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -100,3 +115,5 @@
 - 2026-12-18: Alpaca-API und alpyca ausgewertet → `docs/ALPACA-REFERENZ.md`; Entscheidung Switch/0 + eigene API.
 - 2026-12-22: Entscheidung Weboberfläche (IPC ohne Bildschirm, vorerst ohne Login, Statusseite früh).
 - 2026-12-22: SPS-Simulator umgesetzt (29 Tests grün, Gateway 11 Tests grün).
+- 2026-12-22: SPS-Anbindung `plc` umgesetzt (48 Tests grün). Fehler gefunden und behoben: der erste gelesene
+  Livebit-Wert zählte als Wechsel (SPS wäre ohne Lebenszeichen als VERBUNDEN gegolten); Test `ohneLivebitWechselNieVerbunden`.
