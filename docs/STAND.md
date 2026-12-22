@@ -37,8 +37,7 @@
     Änderungen gebündelt alle 250 ms, `ping` alle 5 s). Keine Zugangsdaten in den Antworten.
   - Seite: reines HTML/CSS/JS ohne Framework und ohne Internet, im JAR. Kacheln Sicherheit, Betrieb, Drehen (mit
     Kompass), Shutter, Licht & Geräte, Klima; aufklappbare Tabelle aller 57 Rohwerte (Änderungen blitzen auf).
-    Ungültige Werte werden ausgegraut, „Gateway nicht erreichbar“ nach 12 s ohne Nachricht. Dunkel, roter Nachtmodus
-    (Knopf, im Browser gespeichert).
+    Ungültige Werte werden ausgegraut, „Gateway nicht erreichbar“ nach 12 s ohne Nachricht. Dunkles Design.
   - Tests: `StatusApiTest` (5, mit `FakeSps` ohne OPC UA). Ende-zu-Ende geprüft: Simulator + Gateway, Stream liefert
     live, nach Simulator-Ende sofort GETRENNT; Seite im Browser ohne JS-Fehler.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
@@ -95,8 +94,8 @@
   Gateway-Tests hängen vom Simulator ab (`testImplementation(project(":sim"))`).
 - 2026-12-22: **Ein Port für alles** (`alpaca.httpPort`, 11111): Alpaca, eigene API und Weboberfläche. Eigene API unter
   `/orbyx/v1/...`, damit sie nie mit Alpaca-Pfaden kollidiert. Live-Werte per Server-Sent Events (einfacher als
-  WebSocket, Browser verbindet selbst neu). Weboberfläche ohne externe Dateien (CDN), dunkel mit rotem Nachtmodus,
-  vorerst nur Deutsch.
+  WebSocket, Browser verbindet selbst neu). Weboberfläche ohne externe Dateien (CDN), dunkel, vorerst nur Deutsch.
+  Roter Nachtmodus wieder entfernt (nicht gewünscht).
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -137,5 +136,5 @@
 - 2026-12-22: SPS-Simulator umgesetzt (29 Tests grün, Gateway 11 Tests grün).
 - 2026-12-22: SPS-Anbindung `plc` umgesetzt (48 Tests grün). Fehler gefunden und behoben: der erste gelesene
   Livebit-Wert zählte als Wechsel (SPS wäre ohne Lebenszeichen als VERBUNDEN gegolten); Test `ohneLivebitWechselNieVerbunden`.
-- 2026-12-22: Statusseite umgesetzt (53 Tests grün). Entscheidungen zu den Plan-Fragen: ein Port, roter Nachtmodus,
-  vorerst nur Deutsch.
+- 2026-12-22: Statusseite umgesetzt (53 Tests grün). Entscheidungen zu den Plan-Fragen: ein Port, vorerst nur Deutsch;
+  Nachtmodus danach wieder entfernt.

@@ -1,4 +1,4 @@
-/* Orbyx Kuppel-Gateway – Statusseite. Dunkel; Nachtmodus färbt alles rot (blendet in der Sternwarte nicht). */
+/* Orbyx Kuppel-Gateway – Statusseite (dunkles Design). */
 :root {
   --grund: #0f1216;
   --karte: #171b21;
@@ -11,20 +11,6 @@
   --aktiv: #58a6ff;
   --neutral: #6e7681;
   --akzent: #58a6ff;
-}
-
-body.nacht {
-  --grund: #000000;
-  --karte: #0d0000;
-  --rand: #3a0000;
-  --text: #c83232;
-  --leise: #7a1e1e;
-  --ok: #b02a2a;
-  --warn: #d23a3a;
-  --bad: #ff4a4a;
-  --aktiv: #b02a2a;
-  --neutral: #5a1616;
-  --akzent: #c83232;
 }
 
 * { box-sizing: border-box; }
@@ -56,12 +42,6 @@ body {
 .plakette.bad { color: var(--bad); }
 .plakette.neutral { color: var(--neutral); }
 
-.knopf {
-  background: transparent; color: var(--text); border: 1px solid var(--rand); border-radius: 6px;
-  padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer;
-}
-.knopf:hover { border-color: var(--akzent); }
-
 .banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid currentColor; font-weight: 600; }
 .banner.bad { color: var(--bad); }
 .banner.warn { color: var(--warn); }
@@ -92,9 +72,6 @@ details.karte[open] summary::before { content: "▾ "; }
 .wert.aktiv { color: var(--aktiv); }
 .wert.neutral { color: var(--neutral); }
 .wert.unbekannt { color: var(--neutral); font-weight: 400; }
-/* Im Nachtmodus sind alle Farben rot: Zustände zusätzlich über Unterstreichung bzw. Kursiv unterscheiden */
-body.nacht .wert.bad, body.nacht .wert.warn { text-decoration: underline; }
-body.nacht .wert.neutral { font-style: italic; }
 
 .gross { font-size: 34px; font-weight: 600; line-height: 1.1; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 

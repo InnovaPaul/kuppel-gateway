@@ -166,18 +166,6 @@ function waechter() {
   }
 }
 
-function nachtmodus() {
-  const knopf = document.getElementById("nachtmodus");
-  const setzen = an => {
-    document.body.classList.toggle("nacht", an);
-    knopf.textContent = an ? "Tagmodus" : "Nachtmodus";
-    localStorage.setItem("orbyx.nachtmodus", an ? "1" : "0");
-  };
-  setzen(localStorage.getItem("orbyx.nachtmodus") === "1");
-  knopf.addEventListener("click", () => setzen(!document.body.classList.contains("nacht")));
-}
-
-nachtmodus();
 letzteNachricht = Date.now();
 verbinden();
 setInterval(waechter, 1000);
