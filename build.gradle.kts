@@ -51,6 +51,13 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// Version im Manifest: das Gateway zeigt sie in Log und Weboberfläche an
+tasks.jar {
+    manifest {
+        attributes("Implementation-Title" to "Orbyx Kuppel-Gateway", "Implementation-Version" to project.version)
+    }
+}
+
 // Ein einzelnes ausführbares JAR für den systemd-Dienst: build/libs/kuppel-gateway-<version>-all.jar
 tasks.shadowJar {
     archiveClassifier = "all"

@@ -1,21 +1,26 @@
 package at.innovametall.orbyx;
 
+import at.innovametall.orbyx.api.StatusApi;
 import at.innovametall.orbyx.config.ConfigException;
 import at.innovametall.orbyx.config.ConfigLoader;
 import at.innovametall.orbyx.config.GatewayConfig;
+import at.innovametall.orbyx.dome.Kuppel;
+import at.innovametall.orbyx.http.HttpServer;
 import at.innovametall.orbyx.plc.MiloSps;
 import at.innovametall.orbyx.plc.Sps;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 /**
  * Einstiegspunkt des Gateways.
  *
- * <p>Stand: lädt die Konfiguration und hält die Verbindung zur SPS (Zustandswechsel werden geloggt).
- * Kuppel-Logik, Alpaca und Weboberfläche folgen. Beenden mit Strg+C bzw. {@code systemctl stop}.
+ * <p>Stand: lädt die Konfiguration, hält die Verbindung zur SPS und liefert die Statusseite
+ * (Weboberfläche, nur lesend) auf {@code alpaca.bindAddress:alpaca.httpPort} aus.
+ * Kuppel-Logik und Alpaca folgen. Beenden mit Strg+C bzw. {@code systemctl stop}.
  *
  * <p>Aufruf: {@code java -jar kuppel-gateway-all.jar [pfad/zu/gateway.yaml]}
  * (Standard: {@code config/gateway.yaml} im Arbeitsverzeichnis).
@@ -28,9 +33,15 @@ public final class GatewayMain {
     private GatewayMain() {
     }
 
+    /** Version aus dem JAR-Manifest; beim Start aus der IDE "dev". */
+    static String version() {
+        String v = GatewayMain.class.getPackage().getImplementationVersion();
+        return v == null ? "dev" : v;
+    }
+
     public static void main(String[] args) throws InterruptedException {
         Path configFile = args.length > 0 ? Path.of(args[0]) : DEFAULT_CONFIG;
-        LOG.info("Orbyx Kuppel-Gateway startet, Konfiguration: {}", configFile.toAbsolutePath());
+        LOG.info("Orbyx Kuppel-Gateway {} startet, Konfiguration: {}", version(), configFile.toAbsolutePath());
 
         GatewayConfig config;
         try {
@@ -49,12 +60,26 @@ public final class GatewayMain {
         }
 
         Sps sps = new MiloSps(config.plc());
+        Kuppel kuppel = new Kuppel(sps, config.plc().nodes());
+        StatusApi statusApi = new StatusApi(kuppel, config.plc().readOnly(), config.plc().endpointUrl(), version());
+        HttpServer http = new HttpServer(config.alpaca().bindAddress(), config.alpaca().httpPort(), List.of(statusApi));
+
         CountDownLatch ende = new CountDownLatch(1);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             LOG.info("Gateway wird beendet");
+            http.close();
             sps.close();
             ende.countDown();
         }, "gateway-ende"));
+
+        try {
+            http.start();
+        } catch (RuntimeException e) {
+            LOG.error("HTTP-Server konnte nicht starten ({}:{}): {}", config.alpaca().bindAddress(),
+                    config.alpaca().httpPort(), e.getMessage());
+            System.exit(1);
+            return;
+        }
         sps.start();
         ende.await();
     }

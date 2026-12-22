@@ -1,0 +1,124 @@
+/* Orbyx Kuppel-Gateway – Statusseite. Dunkel; Nachtmodus färbt alles rot (blendet in der Sternwarte nicht). */
+:root {
+  --grund: #0f1216;
+  --karte: #171b21;
+  --rand: #2a3039;
+  --text: #e3e6ea;
+  --leise: #8b949e;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --bad: #f85149;
+  --aktiv: #58a6ff;
+  --neutral: #6e7681;
+  --akzent: #58a6ff;
+}
+
+body.nacht {
+  --grund: #000000;
+  --karte: #0d0000;
+  --rand: #3a0000;
+  --text: #c83232;
+  --leise: #7a1e1e;
+  --ok: #b02a2a;
+  --warn: #d23a3a;
+  --bad: #ff4a4a;
+  --aktiv: #b02a2a;
+  --neutral: #5a1616;
+  --akzent: #c83232;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--grund);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.leise { color: var(--leise); }
+
+.kopf {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--rand);
+}
+.titel { font-size: 18px; font-weight: 600; }
+.marke { color: var(--akzent); }
+.kopf-status { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.plakette {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 13px;
+  border: 1px solid currentColor;
+}
+.plakette.ok { color: var(--ok); }
+.plakette.warn { color: var(--warn); }
+.plakette.bad { color: var(--bad); }
+.plakette.neutral { color: var(--neutral); }
+
+.knopf {
+  background: transparent; color: var(--text); border: 1px solid var(--rand); border-radius: 6px;
+  padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.knopf:hover { border-color: var(--akzent); }
+
+.banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid currentColor; font-weight: 600; }
+.banner.bad { color: var(--bad); }
+.banner.warn { color: var(--warn); }
+
+main {
+  display: grid; gap: 16px; padding: 16px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+main.ungueltig .karte:not(#rohwerte) { opacity: 0.45; }
+
+.karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 10px; padding: 14px 16px; }
+.karte.breit { grid-column: 1 / -1; }
+.karte h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--leise); }
+details.karte summary { cursor: pointer; list-style: none; }
+details.karte summary h2 { display: inline; }
+details.karte summary::before { content: "▸ "; color: var(--leise); }
+details.karte[open] summary::before { content: "▾ "; }
+
+.zeilen { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; }
+.zeilen dt { color: var(--leise); }
+.zeilen dd { margin: 0; text-align: right; white-space: nowrap; }
+.zeilen.eng { gap: 3px 12px; font-size: 14px; }
+
+.wert { font-weight: 600; }
+.wert.ok { color: var(--ok); }
+.wert.warn { color: var(--warn); }
+.wert.bad { color: var(--bad); }
+.wert.aktiv { color: var(--aktiv); }
+.wert.neutral { color: var(--neutral); }
+.wert.unbekannt { color: var(--neutral); font-weight: 400; }
+/* Im Nachtmodus sind alle Farben rot: Zustände zusätzlich über Unterstreichung bzw. Kursiv unterscheiden */
+body.nacht .wert.bad, body.nacht .wert.warn { text-decoration: underline; }
+body.nacht .wert.neutral { font-style: italic; }
+
+.gross { font-size: 34px; font-weight: 600; line-height: 1.1; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+
+.drehen { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
+.kompass { width: 120px; height: 120px; }
+.kompass-ring { fill: none; stroke: var(--rand); stroke-width: 2; }
+.kompass-text { fill: var(--leise); font-size: 11px; text-anchor: middle; }
+.kompass-ist { stroke: var(--akzent); stroke-width: 3; stroke-linecap: round; transition: transform .25s linear; }
+.kompass-soll { stroke: var(--leise); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.kompass-mitte { fill: var(--text); }
+
+.livebit {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--neutral); vertical-align: middle;
+}
+.livebit.an { background: var(--ok); border-color: var(--ok); }
+.livebit.aus { background: transparent; border-color: var(--ok); }
+
+.rohwerte { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); margin-top: 12px; }
+.rohwerte table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rohwerte caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.rohwerte td { padding: 2px 4px; border-bottom: 1px solid var(--rand); }
+.rohwerte td:last-child { text-align: right; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.geaendert { animation: aufblitzen 1s ease-out; }
+@keyframes aufblitzen { from { background: var(--akzent); color: var(--grund); } to { background: transparent; } }
+
+.fuss { padding: 8px 20px 20px; font-size: 13px; }

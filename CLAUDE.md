@@ -28,6 +28,7 @@ Das Gateway läuft auf einem IPC **ohne Bildschirm** als systemd-Dienst. Bedient
 - SPS-Simulator starten: `.\gradlew.bat :sim:run` oder `java -jar sim\build\libs\kuppel-sim-<version>-all.jar`
   (aus der Projektwurzel; Endpunkt `opc.tcp://localhost:4840`, Einstellungen in `sim/sim.yaml`, Störungen im
   OPC-UA-Ordner `Simulator`, z. B. mit UaExpert schalten)
+- Gateway starten: `.\gradlew.bat run` (gegen den Simulator); Weboberfläche dann unter `http://localhost:11111/`
 - Nach jeder Änderung Tests laufen lassen; nur mit grünen Tests committen.
 
 ## Projektstruktur (Ziel)
@@ -39,6 +40,7 @@ src/main/java/at/innovametall/orbyx/
   alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
   api/         Eigene REST-API für Status, Steuerung und kuppelspezifische Funktionen (Licht, Lüfter, ...) –
                Grundlage der Weboberfläche
+  http/        Gemeinsamer HTTP-Server (Javalin): Weboberfläche, eigene API (`/orbyx/v1`) und Alpaca auf einem Port
 src/main/resources/web/    Weboberfläche (statische Dateien, im JAR enthalten, vom Gateway ausgeliefert)
   dome/        Kuppel-Logik: Befehle, Einheiten, Status – kennt weder HTTP noch OPC UA
   plc/         OPC-UA-Client (Milo): Verbindung, Reconnect, Abos (Subscriptions), Status-Cache, Schreiben

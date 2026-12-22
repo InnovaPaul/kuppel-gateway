@@ -10,13 +10,13 @@
 - **Phase 1 (Projektgerüst) abgeschlossen** und auf GitHub (`main`).
   - Gradle mit Java 21, Versionskatalog `gradle/libs.versions.toml`, Fat-JAR über Shadow
     (`build/libs/kuppel-gateway-<version>-all.jar`).
-  - Paketstruktur nach CLAUDE.md angelegt; `config` und `plc` sind umgesetzt, die übrigen noch leer.
+  - Paketstruktur nach CLAUDE.md angelegt; `config`, `plc`, `http` und Teile von `dome`/`api` sind umgesetzt.
   - `config/gateway.yaml` mit Platzhaltern: Simulator-Endpunkt, `readOnly: true`, 57 NodeIds im Schema
     `ns=3;s="DB_Ascom"."Struktur"."Variable"` (ungeprüft), MQTT abgeschaltet.
   - `ConfigLoader`: Umgebungsvariablen `${NAME}` / `${NAME:-Standard}`, Prüfung aller Werte,
     unbekannte Schlüssel sind Fehler, Passwörter im Log maskiert.
   - Logback: Konsole + rollierende Datei (`LOG_DIR`, `LOG_LEVEL`).
-  - `GatewayMain` lädt die Config, hält die SPS-Verbindung und loggt Zustandswechsel; läuft bis Strg+C.
+  - `GatewayMain` lädt die Config, hält die SPS-Verbindung, startet den HTTP-Server mit der Statusseite; läuft bis Strg+C.
   - Tests: `ConfigLoaderTest`, 11 Tests, alle grün.
 - **SPS-Anbindung (`plc`) fertig** – Interface `Sps` (für `dome`), Umsetzung `MiloSps`.
   - Zustände: GETRENNT → VERBINDET (Sitzung steht, Werte gelesen) → VERBUNDEN (erst nach einem **echten**
@@ -29,6 +29,18 @@
   - Gateway-Livebit an die SPS vorbereitet (`plc.gatewayLivebit`, Standard aus, nie im Nur-Lese-Modus).
   - Tests: `MiloSpsTest` (8, gegen den Simulator im selben Prozess), alle grün. Ende-zu-Ende geprüft:
     Gateway-JAR gegen Simulator-JAR auf Port 4840 → VERBUNDEN in < 0,5 s nach dem Abonnement.
+- **Statusseite (Weboberfläche, nur lesen) fertig** – `http://<IPC>:11111/` (am Entwicklungsrechner `http://localhost:11111/`).
+  - Ein HTTP-Server (Javalin, Paket `http`) für alles auf `alpaca.bindAddress`/`alpaca.httpPort`; Module melden ihre
+    Routen an (`HttpModul`). Weboberfläche unter `/`, eigene API unter `/orbyx/v1/...`, später Alpaca unter `/api/v1/...`.
+  - `dome.Kuppel` (erster, nur lesender Teil): reicht Zustand und Rohwerte für die Diagnose durch (Regel 6).
+  - `api.StatusApi`: `GET /orbyx/v1/status` (JSON) und `GET /orbyx/v1/status/stream` (Server-Sent Events,
+    Änderungen gebündelt alle 250 ms, `ping` alle 5 s). Keine Zugangsdaten in den Antworten.
+  - Seite: reines HTML/CSS/JS ohne Framework und ohne Internet, im JAR. Kacheln Sicherheit, Betrieb, Drehen (mit
+    Kompass), Shutter, Licht & Geräte, Klima; aufklappbare Tabelle aller 57 Rohwerte (Änderungen blitzen auf).
+    Ungültige Werte werden ausgegraut, „Gateway nicht erreichbar“ nach 12 s ohne Nachricht. Dunkel, roter Nachtmodus
+    (Knopf, im Browser gespeichert).
+  - Tests: `StatusApiTest` (5, mit `FakeSps` ohne OPC UA). Ende-zu-Ende geprüft: Simulator + Gateway, Stream liefert
+    live, nach Simulator-Ende sofort GETRENNT; Seite im Browser ohne JS-Fehler.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
   - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
     (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
@@ -46,15 +58,13 @@
   - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **Einfache Statusseite** (Weboberfläche, nur lesen): Zustand der SPS-Verbindung und alle Werte live,
-   als Hilfe beim Entwickeln gegen den Simulator.
-2. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
-3. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
+1. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
+2. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
    https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
-4. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
+3. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
-5. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
-6. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
+4. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
+5. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
 ## Entscheidungen
 - 2026-12-18: Hauptbranch heißt `main` (GitHub: InnovaPaul/kuppel-gateway, `master` gelöscht).
@@ -83,6 +93,10 @@
   Schreiben ist strikt seriell (je Wert eine Anfrage), damit „erst Sollwert, dann Startbit“ garantiert ist.
 - 2026-12-22: `VariablenTyp` liegt im Gateway (`plc`), der Simulator nutzt dieselbe Klasse.
   Gateway-Tests hängen vom Simulator ab (`testImplementation(project(":sim"))`).
+- 2026-12-22: **Ein Port für alles** (`alpaca.httpPort`, 11111): Alpaca, eigene API und Weboberfläche. Eigene API unter
+  `/orbyx/v1/...`, damit sie nie mit Alpaca-Pfaden kollidiert. Live-Werte per Server-Sent Events (einfacher als
+  WebSocket, Browser verbindet selbst neu). Weboberfläche ohne externe Dateien (CDN), dunkel mit rotem Nachtmodus,
+  vorerst nur Deutsch.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -99,13 +113,19 @@
 - OPC-UA-Sicherheit (Policy, Benutzer, Zertifikate)
 - MQTT-Broker und Topic-Format
 - Eigene REST-API: Pfade/Format, Absicherung (Login?) – klären, wenn die Kunden-Webseite ansteht
-- Weboberfläche: eigener Port oder derselbe wie Alpaca? Login/Rollen (Service, Kunde) – wann? Soll Steuern über
+- Weboberfläche: Login/Rollen (Service, Kunde) – wann? Soll Steuern über
   die Weboberfläche per Config abschaltbar sein (zusätzlich zu `plc.readOnly`)?
+- OPC-UA-Client zum Ansehen der echten SPS (z. B. UaExpert, braucht Registrierung): mit dem Kollegen nach dem
+  Betriebsurlaub klären. Für die Entwicklung reichen Statusseite und Simulator.
 - Inhalt der Kick-off-Mail (`docs/KickOff Ascom.msg`) ist noch nicht ausgewertet (Outlook-Format, nur lokal).
 
 ## Hinweise für die Entwicklung
 - Versionen (Stand 2026-12-18): Milo 1.2.0, Javalin 7.3.0, Paho 1.2.5, Jackson 2.23.1, Logback 1.6.10.
   Milo 1.x und Javalin 7 haben eine andere API als viele ältere Beispiele im Netz (Milo 0.6, Javalin 5/6).
+- Javalin 7 bedient SSE nur bei `Accept: text/event-stream` (Browser-EventSource schickt das; curl/Tests müssen
+  den Header setzen: `curl -N -H "Accept: text/event-stream" http://localhost:11111/orbyx/v1/status/stream`).
+- Simulator: Ist Port 4840 schon belegt (z. B. ein zweiter Simulator läuft), meldet Milo nur eine Warnung
+  „Failed to bind“ und der Simulator läuft ohne Endpunkt weiter – Verbesserung offen (dann mit Fehler beenden).
 - Git-Identität und GitHub-Anmeldung sind eingerichtet; `git push` geht auf `origin/main`.
 
 ## Protokoll
@@ -117,3 +137,5 @@
 - 2026-12-22: SPS-Simulator umgesetzt (29 Tests grün, Gateway 11 Tests grün).
 - 2026-12-22: SPS-Anbindung `plc` umgesetzt (48 Tests grün). Fehler gefunden und behoben: der erste gelesene
   Livebit-Wert zählte als Wechsel (SPS wäre ohne Lebenszeichen als VERBUNDEN gegolten); Test `ohneLivebitWechselNieVerbunden`.
+- 2026-12-22: Statusseite umgesetzt (53 Tests grün). Entscheidungen zu den Plan-Fragen: ein Port, roter Nachtmodus,
+  vorerst nur Deutsch.

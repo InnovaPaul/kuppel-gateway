@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbyx Kuppel-Gateway – Status</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="kopf">
+  <div class="titel">
+    <span class="marke">Orbyx</span> Kuppel-Gateway
+  </div>
+  <div class="kopf-status">
+    <span id="sps-zustand" class="plakette neutral">SPS: –</span>
+    <span id="nur-lesen" class="plakette warn" hidden>Nur-Lese-Modus</span>
+    <span id="aktualisiert" class="leise">–</span>
+    <button id="nachtmodus" type="button" class="knopf" title="Roter Nachtmodus (blendet nicht)">Nachtmodus</button>
+  </div>
+</header>
+
+<div id="gateway-weg" class="banner bad" hidden>Gateway nicht erreichbar – verbinde neu …</div>
+<div id="ungueltig" class="banner warn" hidden>Werte ungültig – angezeigt werden die zuletzt bekannten Werte.</div>
+
+<main id="inhalt">
+  <section class="karte">
+    <h2>Sicherheit</h2>
+    <dl class="zeilen">
+      <dt>Not-Halt</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bNotHalt" data-ja="OK" data-nein="AUSGELÖST" data-ja-klasse="ok" data-nein-klasse="bad"></span></dd>
+      <dt>Sicherheitsluke</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bSicherheitsluke" data-ja="geschlossen" data-nein="OFFEN" data-ja-klasse="ok" data-nein-klasse="bad"></span></dd>
+      <dt>Wetterstation</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bWetterstation" data-ja="OK" data-nein="NICHT OK" data-ja-klasse="ok" data-nein-klasse="warn"></span></dd>
+      <dt>Summenalarm</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bSummenalarm" data-ja="ALARM" data-nein="kein Alarm" data-ja-klasse="bad" data-nein-klasse="ok"></span></dd>
+      <dt>Summenwarnung</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bSummenwarnung" data-ja="WARNUNG" data-nein="keine Warnung" data-ja-klasse="warn" data-nein-klasse="ok"></span></dd>
+      <dt>Alarmword</dt>
+      <dd><span class="wert mono" data-word="OUT_Status.wAlarmword"></span></dd>
+      <dt>Warnword</dt>
+      <dd><span class="wert mono" data-word="OUT_Status.wWarnword"></span></dd>
+    </dl>
+  </section>
+
+  <section class="karte">
+    <h2>Betrieb</h2>
+    <dl class="zeilen">
+      <dt>Livebit SPS</dt>
+      <dd><span class="livebit" data-livebit="OUT_Status.bLivebit"></span></dd>
+      <dt>Bereit</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bBereit" data-ja="bereit" data-nein="nicht bereit" data-ja-klasse="ok" data-nein-klasse="warn"></span></dd>
+      <dt>Remote-Betrieb</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bRemoteBetriebAktiv" data-ja="aktiv" data-nein="nicht aktiv" data-ja-klasse="ok" data-nein-klasse="neutral"></span></dd>
+      <dt>Local-Betrieb</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLocalBetriebAktiv" data-ja="aktiv" data-nein="nicht aktiv" data-ja-klasse="warn" data-nein-klasse="neutral"></span></dd>
+      <dt>Drehantrieb referenziert</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bDrehantriebGenullt/referenziert" data-ja="ja" data-nein="nein" data-ja-klasse="ok" data-nein-klasse="warn"></span></dd>
+    </dl>
+  </section>
+
+  <section class="karte">
+    <h2>Drehen</h2>
+    <div class="drehen">
+      <svg class="kompass" viewBox="-60 -60 120 120" aria-label="Azimut">
+        <circle r="50" class="kompass-ring"/>
+        <text y="-38" class="kompass-text">N</text>
+        <text x="40" y="4" class="kompass-text">O</text>
+        <text y="46" class="kompass-text">S</text>
+        <text x="-40" y="4" class="kompass-text">W</text>
+        <line id="kompass-soll" x1="0" y1="0" x2="0" y2="-46" class="kompass-soll"/>
+        <line id="kompass-ist" x1="0" y1="0" x2="0" y2="-46" class="kompass-ist"/>
+        <circle r="3" class="kompass-mitte"/>
+      </svg>
+      <div>
+        <div class="gross"><span data-zahl="OUT_IstwerteDrehen.diPositionDrehen" data-faktor="100" data-stellen="1" data-einheit="°"></span></div>
+        <dl class="zeilen eng">
+          <dt>Soll</dt>
+          <dd><span class="wert" data-zahl="IN_SollwerteDrehen.diPositionDrehen" data-faktor="100" data-stellen="1" data-einheit="°"></span></dd>
+          <dt>Geschwindigkeit</dt>
+          <dd><span class="wert" data-zahl="OUT_IstwerteDrehen.iGeschwindigkeitDrehen" data-faktor="100" data-stellen="2" data-einheit="°/s"></span></dd>
+          <dt>Bewegung</dt>
+          <dd><span class="wert" data-bool="OUT_Status.bDrehenBewegung" data-ja="dreht" data-nein="steht" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+          <dt>In Position</dt>
+          <dd><span class="wert" data-bool="OUT_Status.bDrehenInPosition" data-ja="ja" data-nein="nein" data-ja-klasse="ok" data-nein-klasse="neutral"></span></dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="karte">
+    <h2>Shutter</h2>
+    <div class="gross"><span data-zahl="OUT_IstwerteShutter.diPositionShutter" data-faktor="100" data-stellen="1" data-einheit="°"></span></div>
+    <dl class="zeilen eng">
+      <dt>Soll</dt>
+      <dd><span class="wert" data-zahl="IN_SollwerteShutter.diPositionShutter" data-faktor="100" data-stellen="1" data-einheit="°"></span></dd>
+      <dt>Geschwindigkeit</dt>
+      <dd><span class="wert" data-zahl="OUT_IstwerteShutter.iGeschwindigkeitShutter" data-faktor="100" data-stellen="2" data-einheit="°/s"></span></dd>
+      <dt>Bewegung</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bShutterBewegung" data-ja="fährt" data-nein="steht" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>In Position</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bShutterInPosition" data-ja="ja" data-nein="nein" data-ja-klasse="ok" data-nein-klasse="neutral"></span></dd>
+    </dl>
+  </section>
+
+  <section class="karte">
+    <h2>Licht &amp; Geräte</h2>
+    <dl class="zeilen">
+      <dt>Licht Kuppel weiß</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLichtKuppelWeiß" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>Licht Kuppel rot</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLichtKuppelRot" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>Licht Container weiß</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLichtContainerWeiß" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>Licht Container rot</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLichtContainerRot" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>Lüfter</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bLüfterEin/Aus" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+      <dt>Heizung</dt>
+      <dd><span class="wert" data-bool="OUT_Status.bHeizungEin/Aus" data-ja="an" data-nein="aus" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
+    </dl>
+  </section>
+
+  <section class="karte">
+    <h2>Klima</h2>
+    <dl class="zeilen">
+      <dt>Temperatur oben</dt>
+      <dd><span class="wert" data-zahl="OUT_IO.iTemperaturOben" data-faktor="10" data-stellen="1" data-einheit="°C"></span></dd>
+      <dt>Temperatur unten</dt>
+      <dd><span class="wert" data-zahl="OUT_IO.iTemperaturUnten" data-faktor="10" data-stellen="1" data-einheit="°C"></span></dd>
+      <dt>Luftfeuchtigkeit oben</dt>
+      <dd><span class="wert" data-zahl="OUT_IO.iLuftfeuchtigkeitOben" data-faktor="10" data-stellen="1" data-einheit="%"></span></dd>
+      <dt>Luftfeuchtigkeit unten</dt>
+      <dd><span class="wert" data-zahl="OUT_IO.iLuftfeuchtigkeitUnten" data-faktor="10" data-stellen="1" data-einheit="%"></span></dd>
+    </dl>
+  </section>
+
+  <details class="karte breit" id="rohwerte">
+    <summary><h2>Alle SPS-Werte (roh)</h2></summary>
+    <div id="rohwerte-tabellen" class="rohwerte"></div>
+  </details>
+</main>
+
+<footer class="fuss leise">
+  <span id="fuss-version">–</span> · SPS <span id="fuss-sps" class="mono">–</span> · nur lesend, keine Steuerung
+</footer>
+
+<noscript><p class="banner bad">Diese Seite braucht JavaScript.</p></noscript>
+<script src="/app.js"></script>
+</body>
+</html>
