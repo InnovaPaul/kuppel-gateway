@@ -60,6 +60,15 @@ public final class Kuppel {
     private volatile ShutterStatus shutterRichtung;
     private volatile Long letzteShutterPosition;
 
+    /*
+     * Befohlene, aber von der SPS noch nicht gemeldete Bewegung (System.nanoTime() bis wann, 0 = keine).
+     * Alpaca verlangt Slewing bzw. Opening/Closing sofort nach dem Befehl; die SPS meldet die Bewegung erst etwas
+     * später. Gilt nur, solange das Ziel nicht erreicht ist, höchstens dome.befehle.bewegungsstartMs.
+     */
+    private volatile long drehenAnstehendBis;
+    private volatile double drehZiel;
+    private volatile long shutterAnstehendBis;
+
     /**
      * @param sps      Zugriff auf die SPS
      * @param cfg      Verhalten (Abschnitt {@code dome})
@@ -77,6 +86,9 @@ public final class Kuppel {
             @Override
             public void wertGeaendert(String schluessel, Object wert) {
                 if (Db.IST_POS_SHUTTER.equals(schluessel)) shutterTrend(wert);
+                // Bewegung von der SPS gemeldet: die "anstehende" Bewegung ist damit erledigt
+                if (Db.DREHEN_BEWEGUNG.equals(schluessel) && Boolean.TRUE.equals(wert)) drehenAnstehendBis = 0;
+                if (Db.SHUTTER_BEWEGUNG.equals(schluessel) && Boolean.TRUE.equals(wert)) shutterAnstehendBis = 0;
             }
 
             @Override
@@ -110,6 +122,11 @@ public final class Kuppel {
         return nurLesen;
     }
 
+    /** Darf das Gateway Remote-Betrieb anwählen ({@code dome.freigaben.remoteAnwaehlenErlaubt})? */
+    public boolean remoteAnwaehlenErlaubt() {
+        return cfg.freigaben().remoteAnwaehlenErlaubt();
+    }
+
     // ==== Status ======================================================================================
 
     public KuppelStatus status() {
@@ -124,8 +141,19 @@ public final class Kuppel {
         Boolean referenziert = a.bool(Db.REFERENZIERT).orElse(null);
         Boolean summenalarm = a.bool(Db.SUMMENALARM).orElse(null);
 
-        boolean slewing = Boolean.TRUE.equals(drehenBew) || Boolean.TRUE.equals(shutterBew);
+        long jetzt = System.nanoTime();
+        // Eine befohlene Bewegung kann nur anlaufen, wenn kein Not-Halt und kein Alarm ansteht
+        boolean kannAnlaufen = gueltig && Boolean.TRUE.equals(a.bool(Db.NOT_HALT).orElse(null))
+                && Boolean.FALSE.equals(summenalarm);
+        boolean drehenAnstehend = kannAnlaufen && jetzt < drehenAnstehendBis && !Boolean.TRUE.equals(drehenBew)
+                && azimut != null && winkelAbstand(azimut, drehZiel) > cfg.drehen().toleranzGrad();
+        boolean shutterAnstehend = kannAnlaufen && jetzt < shutterAnstehendBis && !Boolean.TRUE.equals(shutterBew)
+                && shutter != null && Math.abs(shutter - shutterZiel()) > cfg.shutter().toleranzGrad();
+
+        boolean slewing = Boolean.TRUE.equals(drehenBew) || Boolean.TRUE.equals(shutterBew)
+                || drehenAnstehend || shutterAnstehend;
         boolean atHome = gueltig && Boolean.TRUE.equals(referenziert) && Boolean.FALSE.equals(drehenBew)
+                && !drehenAnstehend
                 && azimut != null && winkelAbstand(azimut, cfg.drehen().homeAzimutGrad()) <= cfg.drehen().toleranzGrad();
 
         Map<Geraet, Boolean> geraete = new EnumMap<>(Geraet.class);
@@ -133,7 +161,8 @@ public final class Kuppel {
 
         return new KuppelStatus(gueltig, a.zustand().name(),
                 azimut, sollAzimut, drehenBew,
-                shutter, shutterBew, shutterStatus(gueltig, shutter, shutterBew, summenalarm),
+                shutter, shutterBew, shutterStatus(gueltig, shutter,
+                        Boolean.TRUE.equals(shutterBew) || shutterAnstehend ? Boolean.TRUE : shutterBew, summenalarm),
                 slewing, referenziert, atHome,
                 a.bool(Db.BEREIT).orElse(null), a.bool(Db.REMOTE_AKTIV).orElse(null), a.bool(Db.LOCAL_AKTIV).orElse(null),
                 nicht(a.bool(Db.NOT_HALT).orElse(null)), nicht(a.bool(Db.SICHERHEITSLUKE).orElse(null)),
@@ -156,6 +185,15 @@ public final class Kuppel {
         if (Math.abs(pos - s.offenGrad()) <= s.toleranzGrad()) return ShutterStatus.OFFEN;
         if (Math.abs(pos - s.zuGrad()) <= s.toleranzGrad()) return ShutterStatus.ZU;
         return s.zwischenstellung() == Zwischenstellung.OFFEN ? ShutterStatus.OFFEN : ShutterStatus.FEHLER;
+    }
+
+    /** Zielwinkel der zuletzt befohlenen Shutter-Fahrt. */
+    private double shutterZiel() {
+        return shutterRichtung == ShutterStatus.SCHLIESST ? cfg.shutter().zuGrad() : cfg.shutter().offenGrad();
+    }
+
+    private long anstehendBis() {
+        return System.nanoTime() + cfg.befehle().bewegungsstartMs() * 1_000_000L;
     }
 
     private void shutterTrend(Object wert) {
@@ -207,7 +245,9 @@ public final class Kuppel {
             if (v > 0) vorab.put(Db.SOLL_V_DREHEN, (int) Math.round(v * 100));
             long sollwert = Math.round(azimut * 100) % 36000; // 359,996° -> 0°
             vorab.put(Db.SOLL_POS_DREHEN, sollwert);
-            return melden(startbitBefehl(Befehl.SLEW_TO_AZIMUTH, von, p, vorab, Db.START_DREHEN));
+            anstehendMarkieren(Bewegung.DREHEN, sollwert / 100.0);
+            return melden(anstehendPruefen(Bewegung.DREHEN,
+                    startbitBefehl(Befehl.SLEW_TO_AZIMUTH, von, p, vorab, Db.START_DREHEN)));
         }
     }
 
@@ -217,15 +257,11 @@ public final class Kuppel {
     }
 
     public BefehlErgebnis openShutter(Auftraggeber von) {
-        BefehlErgebnis e = bewegungsBefehl(Befehl.OPEN_SHUTTER, von, Bewegung.SHUTTER_OEFFNEN, Db.SHUTTER_OPEN);
-        if (e.ok()) shutterRichtung = ShutterStatus.OEFFNET;
-        return e;
+        return bewegungsBefehl(Befehl.OPEN_SHUTTER, von, Bewegung.SHUTTER_OEFFNEN, Db.SHUTTER_OPEN);
     }
 
     public BefehlErgebnis closeShutter(Auftraggeber von) {
-        BefehlErgebnis e = bewegungsBefehl(Befehl.CLOSE_SHUTTER, von, Bewegung.SHUTTER_SCHLIESSEN, Db.SHUTTER_CLOSE);
-        if (e.ok()) shutterRichtung = ShutterStatus.SCHLIESST;
-        return e;
+        return bewegungsBefehl(Befehl.CLOSE_SHUTTER, von, Bewegung.SHUTTER_SCHLIESSEN, Db.SHUTTER_CLOSE);
     }
 
     /**
@@ -236,6 +272,8 @@ public final class Kuppel {
         Map<String, Object> p = Map.of();
         BefehlErgebnis abgelehnt = verbindungPruefen(Befehl.ABORT_SLEW, von, p);
         if (abgelehnt != null) return melden(abgelehnt);
+        drehenAnstehendBis = 0;
+        shutterAnstehendBis = 0;
         Map<String, Object> geschrieben = new LinkedHashMap<>();
         // Beide Stopps immer versuchen, auch wenn der erste scheitert
         String f1 = ausloesen(Db.STOPP_DREHEN, geschrieben, false);
@@ -314,8 +352,32 @@ public final class Kuppel {
             BefehlErgebnis abgelehnt = verbindungPruefen(befehl, von, p);
             if (abgelehnt == null) abgelehnt = freigabePruefen(befehl, von, p, art);
             if (abgelehnt != null) return melden(abgelehnt);
-            return melden(startbitBefehl(befehl, von, p, Map.of(), startbit));
+            anstehendMarkieren(art, cfg.drehen().homeAzimutGrad());
+            return melden(anstehendPruefen(art, startbitBefehl(befehl, von, p, Map.of(), startbit)));
         }
+    }
+
+    /** Bewegung als "befohlen, läuft gleich an" merken (vor dem Startbit, damit die SPS-Meldung nicht dazwischenkommt). */
+    private void anstehendMarkieren(Bewegung art, double drehziel) {
+        switch (art) {
+            case DREHEN -> {
+                drehZiel = drehziel;
+                drehenAnstehendBis = anstehendBis();
+            }
+            case SHUTTER_OEFFNEN, SHUTTER_SCHLIESSEN -> {
+                shutterRichtung = art == Bewegung.SHUTTER_OEFFNEN ? ShutterStatus.OEFFNET : ShutterStatus.SCHLIESST;
+                shutterAnstehendBis = anstehendBis();
+            }
+        }
+    }
+
+    /** Ist der Befehl gescheitert, läuft auch nichts an. */
+    private BefehlErgebnis anstehendPruefen(Bewegung art, BefehlErgebnis e) {
+        if (!e.ok()) {
+            if (art == Bewegung.DREHEN) drehenAnstehendBis = 0;
+            else shutterAnstehendBis = 0;
+        }
+        return e;
     }
 
     /** Befehl ohne Bewegung (Reset, Local/Remote): nur Nur-Lese-Modus, Verbindung und ggf. eine Sperre. */

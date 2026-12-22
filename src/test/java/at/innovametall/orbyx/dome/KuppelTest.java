@@ -50,7 +50,7 @@ class KuppelTest {
     }
 
     private static DomeConfig cfg(Ruecksetzen r, Schaltart s, Freigaben f, Zwischenstellung z) {
-        return new DomeConfig(new Befehle(r, 300, 50), f, new DomeConfig.Drehen(0.0, 0.5, 3.0),
+        return new DomeConfig(new Befehle(r, 300, 50, 1000), f, new DomeConfig.Drehen(0.0, 0.5, 3.0),
                 new DomeConfig.Shutter(0.0, 90.0, 1.0, z, null), new DomeConfig.Geraete(s));
     }
 
@@ -229,6 +229,32 @@ class KuppelTest {
         assertTrue(k.openShutter(TEST).ok());
         assertTrue(k.closeShutter(TEST).ok());
         assertEquals(List.of(Db.SHUTTER_OPEN + "=true", Db.SHUTTER_CLOSE + "=true"), sps.geschrieben());
+    }
+
+    @Test
+    void bewegungGiltSofortNachDemBefehlAlsLaufend() throws Exception {
+        Kuppel k = kuppel(); // Fake-SPS meldet nie eine Bewegung; Fenster 1000 ms
+        assertTrue(k.slewToAzimuth(90, TEST).ok());
+        assertTrue(k.status().slewing(), "Slewing sofort nach SlewToAzimuth");
+        assertFalse(k.status().atHome());
+        assertTrue(k.abortSlew(TEST).ok());
+        assertFalse(k.status().slewing(), "nach AbortSlew nicht mehr");
+
+        assertTrue(k.slewToAzimuth(0.2, TEST).ok());
+        assertFalse(k.status().slewing(), "Ziel liegt in der Toleranz: nichts zu fahren");
+
+        assertTrue(k.openShutter(TEST).ok());
+        assertEquals(ShutterStatus.OEFFNET, k.status().shutterStatus(), "Opening sofort nach OpenShutter");
+        sps.wert(Db.NOT_HALT, false);
+        assertFalse(k.status().slewing(), "bei Not-Halt läuft nichts an");
+        sps.wert(Db.NOT_HALT, true);
+        Thread.sleep(1100);
+        assertFalse(k.status().slewing(), "Fenster abgelaufen, SPS hat nie eine Bewegung gemeldet");
+        assertEquals(ShutterStatus.ZU, k.status().shutterStatus());
+
+        sps.wert(Db.IST_POS_SHUTTER, 9000);
+        assertTrue(k.openShutter(TEST).ok());
+        assertEquals(ShutterStatus.OFFEN, k.status().shutterStatus(), "schon offen: bleibt offen");
     }
 
     // ---- Befehle: Sicherheit ----------------------------------------------------------------------------

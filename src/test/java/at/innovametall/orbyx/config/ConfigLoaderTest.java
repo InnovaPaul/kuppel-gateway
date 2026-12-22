@@ -31,6 +31,7 @@ class ConfigLoaderTest {
                 startbitRuecksetzen: sps
                 quittungTimeoutMs: 2000
                 impulsMs: 500
+                bewegungsstartMs: 3000
               freigaben:
                 geraeteNurRemote: false
               drehen:

@@ -1,5 +1,6 @@
 package at.innovametall.orbyx;
 
+import at.innovametall.orbyx.alpaca.AlpacaServer;
 import at.innovametall.orbyx.api.StatusApi;
 import at.innovametall.orbyx.config.ConfigException;
 import at.innovametall.orbyx.config.ConfigLoader;
@@ -18,9 +19,8 @@ import java.util.concurrent.CountDownLatch;
 /**
  * Einstiegspunkt des Gateways.
  *
- * <p>Stand: lädt die Konfiguration, hält die Verbindung zur SPS und liefert die Statusseite
- * (Weboberfläche, nur lesend) auf {@code alpaca.bindAddress:alpaca.httpPort} aus.
- * Kuppel-Logik und Alpaca folgen. Beenden mit Strg+C bzw. {@code systemctl stop}.
+ * <p>Stand: lädt die Konfiguration, hält die Verbindung zur SPS und bietet auf {@code alpaca.bindAddress:alpaca.httpPort}
+ * die Statusseite (Weboberfläche) und ASCOM Alpaca (Dome/0, Switch/0) an. Beenden mit Strg+C bzw. {@code systemctl stop}.
  *
  * <p>Aufruf: {@code java -jar kuppel-gateway-all.jar [pfad/zu/gateway.yaml]}
  * (Standard: {@code config/gateway.yaml} im Arbeitsverzeichnis).
@@ -63,7 +63,9 @@ public final class GatewayMain {
         Sps sps = new MiloSps(config.plc());
         Kuppel kuppel = new Kuppel(sps, config.dome(), config.plc().readOnly(), config.plc().nodes());
         StatusApi statusApi = new StatusApi(kuppel, config.plc().readOnly(), config.plc().endpointUrl(), version());
-        HttpServer http = new HttpServer(config.alpaca().bindAddress(), config.alpaca().httpPort(), List.of(statusApi));
+        AlpacaServer alpaca = new AlpacaServer(kuppel, config.alpaca(), version());
+        HttpServer http = new HttpServer(config.alpaca().bindAddress(), config.alpaca().httpPort(),
+                List.of(statusApi, alpaca));
 
         CountDownLatch ende = new CountDownLatch(1);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

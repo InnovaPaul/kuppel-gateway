@@ -51,9 +51,29 @@
     (Öffnen). Unbekannt = nicht in Ordnung. Abgelehnt = nichts geschrieben. AbortSlew nie durch Freigaben gesperrt.
   - Handshake: Startbit muss vorher 0 sein; Sollwerte, dann Startbit; Quittung abwarten. Ohne Quittung: Startbit
     zurücknehmen (0 schreiben), Fehler melden, nie wiederholen. Geräte: erfolgreich erst mit passender Rückmeldung.
+  - Befohlene Bewegung gilt sofort als laufend (Slewing bzw. öffnet/schließt), bis die SPS sie meldet – höchstens
+    `dome.befehle.bewegungsstartMs`, nur solange das Ziel nicht erreicht ist und kein Not-Halt/Alarm ansteht
+    (Alpaca verlangt das direkt nach dem Befehl).
   - Alles Unsichere in `dome:` der Config (siehe Entscheidungen 2026-12-22).
-  - Tests: `KuppelTest` (26, mit `FakeSps`) und `KuppelSimulatorTest` (5, Ende zu Ende über OPC UA: Drehen, Shutter,
+  - Tests: `KuppelTest` (27, mit `FakeSps`) und `KuppelSimulatorTest` (5, Ende zu Ende über OPC UA: Drehen, Shutter,
     Not-Halt während der Fahrt ohne Wiederanlauf nach Reset, Local-Betrieb, Stopp). Alle grün.
+- **Alpaca (`alpaca`) fertig, ConformU noch nicht gelaufen** – auf demselben Port wie die Weboberfläche (11111).
+  - `AlpacaServer` (HttpModul): `/api/v1/{typ}/{nr}/{methode}` (GET/PUT), Management (`apiversions`, `description`,
+    `configureddevices`, UniqueID stabil aus Servername + Standort). Parameter ohne Groß-/Kleinschreibung,
+    ClientTransactionID-Echo, fortlaufende ServerTransactionID. Unverständliche Anfrage → 400, unerwartet → 500.
+  - Aufbau nach alpyca: `AlpacaGeraet` (gemeinsame Methoden), `DomeGeraet`, `SwitchGeraet`, `AlpacaFehler` mit Nummer.
+    Ergebnis aus `dome` → 0x407 NotConnected / 0x401 InvalidValue / 0x40B InvalidOperation / 0x500 SPS-Fehler.
+  - Connected = vom Client gewünscht UND SPS-Verbindung gültig; sonst NotConnected statt veralteter Werte.
+  - Dome/0: SlewToAzimuth, AbortSlew, FindHome, Open/CloseShutter, Azimuth, Slewing, AtHome, ShutterStatus,
+    DeviceState. Nicht unterstützt (Can… = false, 0x400): Park/SetPark/AtPark, Altitude, Sync, Slaved (lesen = false).
+  - Switch/0 (11): 0–5 Licht Kuppel weiß/rot, Licht Container weiß/rot, Lüfter, Heizung; 6 Remote-Betrieb
+    (schreibbar nur mit `remoteAnwaehlenErlaubt`); 7–10 Temperatur oben/unten, Feuchte oben/unten (nur lesen).
+    Kein Async (CanAsync = false), SetSwitchName → 0x400.
+  - Tests: `AlpacaServerTest` (11, über HTTP mit `FakeSps`). Ende zu Ende mit curl gegen Simulator geprüft
+    (Drehen auf 90°, Shutter öffnen, Licht, Temperatur, DeviceState, Absender im Log).
+  - **ConformU** (Windows): Gateway mit `plc.readOnly: false` gegen den Simulator starten, in ConformU
+    „Alpaca device“ `http://localhost:11111`, Dome 0 bzw. Switch 0 wählen, Prüfung starten. Die Fehlerfälle der
+    ASCOM-Doku (newdocs/dome.html, switch.html) wurden nur aus einer Zusammenfassung übernommen – ConformU klärt den Rest.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
   - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
     (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
@@ -71,12 +91,11 @@
   - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery) auf `Kuppel`. Vorher Fehlerfälle aus
-   https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
+1. **ConformU** gegen Dome/0 und Switch/0 laufen lassen (Entwickler, Windows) und Befunde beheben.
 2. **`api` + Weboberfläche**: eigene REST-API (Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
 3. **`events` + `mqtt`**: CommandEvent-Verteiler (hängt an `BefehlBeobachter`), asynchroner MQTT-Sender.
-4. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
+4. Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
 ## Entscheidungen
 - 2026-12-18: Hauptbranch heißt `main` (GitHub: InnovaPaul/kuppel-gateway, `master` gelöscht).
@@ -120,6 +139,9 @@
   -Toleranz, Zwischenstellung (`fehler`/`offen`), Home-Azimut, Drehgeschwindigkeit.
 - 2026-12-22: Nicht unterstützt: Shutter im **Tippbetrieb**. Dabei müsste das Gateway das Bit während der ganzen
   Fahrt halten – fällt das Gateway aus, fährt die Kuppel weiter. Erst mit Gateway-Livebit und Ausfallverhalten der SPS.
+- 2026-12-22: Alpaca-`Connected` = vom Client gewünscht UND SPS-Verbindung gültig (ein gemeinsamer Zustand für alle
+  Clients). Fällt die SPS aus, meldet Alpaca „nicht verbunden“ statt veralteter Werte. UniqueID der Geräte wird aus
+  `alpaca.serverName` + `alpaca.location` abgeleitet (ändert sich, wenn diese geändert werden).
 - 2026-12-22: Ohne Quittung nimmt das Gateway das Startbit zurück (schreibt 0). Sonst könnte eine SPS mit
   Zustands-Auslösung den Befehl später unerwartet ausführen (z. B. nach einem Reset). Das ist kein Wiederholen.
 
@@ -170,3 +192,5 @@
   Nachtmodus danach wieder entfernt.
 - 2026-12-22: Kuppel-Logik `dome` umgesetzt (87 Tests grün, davon 5 Ende zu Ende gegen den Simulator).
   Nebenbei: `MiloSps` meldet beim regulären Beenden nicht mehr fälschlich „Sitzung verloren“.
+- 2026-12-22: Alpaca Dome/0, Switch/0 und Management umgesetzt (99 Tests grün). `dome` meldet Bewegungen jetzt
+  sofort nach dem Befehl (neu: `dome.befehle.bewegungsstartMs`). Offene Fragen bleiben für später.

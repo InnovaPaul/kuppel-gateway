@@ -78,7 +78,8 @@ class KuppelSimulatorTest {
     void drehenAuf90UndZurueckInDieHomePosition() throws Exception {
         assertTrue(kuppel.status().atHome(), "Simulator startet referenziert auf 0°");
         ok(kuppel.slewToAzimuth(90.0, TEST));
-        warten("dreht", KuppelStatus::slewing, 2000);
+        assertTrue(kuppel.status().slewing(), "Alpaca: Slewing sofort nach dem Befehl");
+        warten("dreht wirklich", s -> Boolean.TRUE.equals(s.drehenBewegung()), 2000);
         KuppelStatus s = warten("auf 90°", x -> !x.slewing() && Math.abs(x.azimutGrad() - 90.0) < 0.1, 15_000);
         assertFalse(s.atHome());
         assertEquals(90.0, s.sollAzimutGrad());
@@ -91,9 +92,11 @@ class KuppelSimulatorTest {
     void shutterOeffnenUndSchliessen() throws Exception {
         assertEquals(ShutterStatus.ZU, kuppel.status().shutterStatus());
         ok(kuppel.openShutter(TEST));
+        assertEquals(ShutterStatus.OEFFNET, kuppel.status().shutterStatus(), "Alpaca: Opening sofort");
         warten("öffnet", s -> s.shutterStatus() == ShutterStatus.OEFFNET, 2000);
         warten("offen", s -> s.shutterStatus() == ShutterStatus.OFFEN, 15_000);
         ok(kuppel.closeShutter(TEST));
+        assertEquals(ShutterStatus.SCHLIESST, kuppel.status().shutterStatus(), "Alpaca: Closing sofort");
         warten("schließt", s -> s.shutterStatus() == ShutterStatus.SCHLIESST, 2000);
         warten("zu", s -> s.shutterStatus() == ShutterStatus.ZU, 15_000);
     }
@@ -101,7 +104,7 @@ class KuppelSimulatorTest {
     @Test
     void notHaltWaehrendDerFahrt_sperrtBisResetOhneWiederanlauf() throws Exception {
         ok(kuppel.slewToAzimuth(180.0, TEST));
-        warten("dreht", KuppelStatus::slewing, 2000);
+        warten("dreht wirklich", s -> Boolean.TRUE.equals(s.drehenBewegung()), 2000);
         simulator.stoerung(Stoerung.NOT_HALT, true);
         KuppelStatus s = warten("steht nach Not-Halt", x -> !x.slewing() && Boolean.TRUE.equals(x.notHaltAusgeloest()), 3000);
         double steht = s.azimutGrad();
@@ -141,7 +144,7 @@ class KuppelSimulatorTest {
     @Test
     void abortSlewHaeltDieKuppelAn() throws Exception {
         ok(kuppel.slewToAzimuth(270.0, TEST)); // kürzester Weg: über 360 rückwärts
-        warten("dreht", KuppelStatus::slewing, 2000);
+        warten("dreht wirklich", s -> Boolean.TRUE.equals(s.drehenBewegung()), 2000);
         ok(kuppel.abortSlew(TEST));
         KuppelStatus s = warten("steht", x -> !x.slewing(), 2000);
         double steht = s.azimutGrad();

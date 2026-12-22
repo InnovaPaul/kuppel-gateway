@@ -28,7 +28,8 @@ Das Gateway läuft auf einem IPC **ohne Bildschirm** als systemd-Dienst. Bedient
 - SPS-Simulator starten: `.\gradlew.bat :sim:run` oder `java -jar sim\build\libs\kuppel-sim-<version>-all.jar`
   (aus der Projektwurzel; Endpunkt `opc.tcp://localhost:4840`, Einstellungen in `sim/sim.yaml`, Störungen im
   OPC-UA-Ordner `Simulator`, z. B. mit UaExpert schalten)
-- Gateway starten: `.\gradlew.bat run` (gegen den Simulator); Weboberfläche dann unter `http://localhost:11111/`
+- Gateway starten: `.\gradlew.bat run` (gegen den Simulator); Weboberfläche dann unter `http://localhost:11111/`,
+  Alpaca (Dome/0, Switch/0) auf demselben Port, z. B. `curl http://localhost:11111/api/v1/dome/0/azimuth`
 - Nach jeder Änderung Tests laufen lassen; nur mit grünen Tests committen.
 
 ## Projektstruktur (Ziel)

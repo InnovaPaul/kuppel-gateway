@@ -102,6 +102,7 @@ dome:
     startbitRuecksetzen: sps
     quittungTimeoutMs: 2000     # so lange auf Quittung bzw. Rückmeldung warten; danach Fehler, KEINE Wiederholung
     impulsMs: 500               # Impulsdauer bei startbitRuecksetzen: gateway bzw. schaltart: umschalten
+    bewegungsstartMs: 3000      # so lange gilt eine befohlene Bewegung als laufend, bis die SPS sie meldet
 
   # Wann Befehle erlaubt sind. Not-Halt und Summenalarm sperren Bewegungen immer (nicht abschaltbar).
   freigaben:

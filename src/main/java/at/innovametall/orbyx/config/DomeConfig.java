@@ -36,8 +36,11 @@ public record DomeConfig(Befehle befehle, Freigaben freigaben, Drehen drehen, Sh
      * @param startbitRuecksetzen wer Startbits zurücksetzt (Standard {@code SPS})
      * @param quittungTimeoutMs   so lange wird auf Quittung bzw. Rückmeldung gewartet
      * @param impulsMs            Impulsdauer bei {@code GATEWAY}
+     * @param bewegungsstartMs    so lange gilt eine befohlene Bewegung als laufend, bis die SPS sie meldet
+     *                            (Alpaca: Slewing bzw. Opening/Closing sofort nach dem Befehl)
      */
-    public record Befehle(Ruecksetzen startbitRuecksetzen, Integer quittungTimeoutMs, Integer impulsMs) {
+    public record Befehle(Ruecksetzen startbitRuecksetzen, Integer quittungTimeoutMs, Integer impulsMs,
+                          Integer bewegungsstartMs) {
         public Befehle {
             if (startbitRuecksetzen == null) startbitRuecksetzen = Ruecksetzen.SPS;
         }

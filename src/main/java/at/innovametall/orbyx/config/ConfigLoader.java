@@ -206,6 +206,7 @@ public final class ConfigLoader {
         } else {
             requirePositive(errors, "dome.befehle.quittungTimeoutMs", dome.befehle().quittungTimeoutMs());
             requirePositive(errors, "dome.befehle.impulsMs", dome.befehle().impulsMs());
+            requirePositive(errors, "dome.befehle.bewegungsstartMs", dome.befehle().bewegungsstartMs());
         }
         if (dome.drehen() == null) {
             errors.add("Abschnitt 'dome.drehen' fehlt");
