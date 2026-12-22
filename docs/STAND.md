@@ -159,6 +159,9 @@
   Zustands-Auslösung den Befehl später unerwartet ausführen (z. B. nach einem Reset). Das ist kein Wiederholen.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
+- **Quittieren aus der Ferne nach Not-Halt** erlaubt? (Viele Anlagen verlangen Quittieren vor Ort.) Vorschlag:
+  Config-Schalter `dome.freigaben.resetAusDerFerne`, Standard aus. Derzeit ruft keine Schnittstelle `Kuppel.reset()`
+  auf – quittieren geht nur am Simulator-Pult. Kommt mit der eigenen API (`/orbyx/v1/reset`) bzw. Alpaca `Action`.
 - Shutter-Öffnungswinkel: geht er wirklich nur ~90° auf (Annahme `offenGrad: 90`) oder über den Zenit? Klärt der Entwickler.
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
 - Handshake: Annahme „SPS setzt zurück“ (festgelegt 2026-12-22) – von der SPS-Seite bestätigen lassen.
@@ -191,6 +194,19 @@
   den Header setzen: `curl -N -H "Accept: text/event-stream" http://localhost:11111/orbyx/v1/status/stream`).
 - Simulator: Ist Port 4840 schon belegt (z. B. ein zweiter Simulator läuft), meldet Milo nur eine Warnung
   „Failed to bind“ und der Simulator läuft ohne Endpunkt weiter – Verbesserung offen (dann mit Fehler beenden).
+- **Kuppel per curl steuern** (Simulator + Gateway laufen, `plc.readOnly: false` nur lokal): zuerst
+  `curl -X PUT -d "Connected=true" http://localhost:11111/api/v1/dome/0/connected`, dann z. B.
+  `curl -X PUT -d "Azimuth=180" http://localhost:11111/api/v1/dome/0/slewtoazimuth`, Switch: `-d "Id=1&State=true"`
+  an `/api/v1/switch/0/setswitch`. In PowerShell `curl.exe` schreiben (`curl` ist dort Invoke-WebRequest).
+- `plc.readOnly: false` nie committen: `ConfigLoaderTest.mitgelieferteGatewayYamlIstGueltigUndSicher` wird dann
+  absichtlich rot.
+- ConformU (Windows): Einstellungen in `%LOCALAPPDATA%\conform\conform.settings` (Gerät von Hand, Discovery aus,
+  `DomeOpenShutter` und `SwitchEnableSet` an – nur für den Simulator). Sicherungen: `conform.settings.bak`
+  (Ursprung), `conform.settings.dome.bak` (Dome-Test). Vor Änderungen an der Datei ConformU schließen.
+- Simulator-Seite: Edge im Headless-Modus bekommt den Datenstrom des JDK-Servers nicht (normale Browser schon);
+  die Seite fragt dann selbst `/zustand` ab („Simulator live (Abfrage)“).
+- Beobachtet: Direkt nach dem Start von Simulator + Gateway waren die ersten Befehle teils langsam (6–30 s) oder
+  kamen vor der SPS-Verbindung an; danach ca. 0,2 s pro Schaltbefehl. Ursache nicht untersucht.
 - Git-Identität und GitHub-Anmeldung sind eingerichtet; `git push` geht auf `origin/main`.
 
 ## Protokoll
@@ -214,3 +230,5 @@
 - 2026-12-22: Simulator-Webseite (Port 8081) mit Kuppel-Ansicht, Ereignisknöpfen und Bedienpult vor Ort.
   Neu im Modell: Störung ShutterKlemmt (AntriebBlockiert betrifft nur noch den Drehantrieb), SPS-Neustart,
   Referenz verloren, Klima änderbar, Local/Remote/Quittieren/Tippen vor Ort.
+- 2026-12-22: ConformU Switch/0 ohne Fehler; 18 Issues (Zwischenwerte bei SetSwitchValue) behoben, Wiederholung
+  steht aus. Hinweise zu curl, ConformU-Einstellungen und Fern-Quittieren in STAND.md nachgetragen.
