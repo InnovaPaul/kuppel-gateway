@@ -355,4 +355,129 @@ class KuppelModellTest {
         assertEquals(10.0, KuppelModell.kuerzesterWeg(355, 5), 1e-9);
         assertEquals(180.0, KuppelModell.kuerzesterWeg(0, 180), 1e-9);
     }
+
+    // ---- Bedienpult vor Ort und Ereignisse (Simulator-Webseite) ----------------------------------------
+
+    @Test
+    void tippenNurImLocalBetriebUndMitTotmann() {
+        modell.tippen(false, 1);
+        laufen(1.0);
+        assertEquals(0, p.zahl(Db.IST_POS_DREHEN), "Remote: Tipptasten wirkungslos");
+
+        modell.pultLocal();
+        laufen(DT);
+        assertTrue(p.bool(Db.LOCAL_AKTIV));
+        assertFalse(p.bool(Db.BEREIT), "Local = nicht bereit für Fernsteuerung");
+        for (int i = 0; i < 10; i++) {
+            modell.tippen(false, 1);
+            laufen(DT);
+        }
+        assertTrue(p.bool(Db.ST_DREHEN_BEWEGUNG), "dreht, solange getippt wird");
+        long pos = p.zahl(Db.IST_POS_DREHEN);
+        assertTrue(pos > 200 && pos < 400, "ca. 1 s mit 3 °/s: " + pos);
+        laufen(1.0);
+        assertFalse(p.bool(Db.ST_DREHEN_BEWEGUNG), "Totmann: ohne neues Signal Stillstand");
+        long danach = p.zahl(Db.IST_POS_DREHEN);
+        assertTrue(danach - pos <= 160, "höchstens 0,5 s nachgelaufen: " + (danach - pos));
+
+        modell.tippen(true, 1);
+        laufen(DT);
+        assertTrue(p.zahl(Db.IST_POS_SHUTTER) > 0, "Shutter tippt auf");
+    }
+
+    @Test
+    void imLocalBetriebKeineFernsteuerungUndPultSchaltetZurueck() {
+        modell.pultLocal();
+        laufen(DT);
+        p.setzen(Db.SOLL_POS_DREHEN, 9000);
+        p.setzen(Db.IN_START_DREHEN, true);
+        laufen(1.0);
+        assertTrue(p.bool(Db.IN_START_DREHEN), "nicht übernommen = keine Quittung");
+        assertEquals(0, p.zahl(Db.IST_POS_DREHEN));
+        p.setzen(Db.IN_START_DREHEN, false);
+        modell.pultRemote();
+        laufen(DT);
+        assertTrue(p.bool(Db.REMOTE_AKTIV));
+        assertTrue(p.bool(Db.BEREIT));
+    }
+
+    @Test
+    void tippenStopptBeiAlarm() {
+        modell.pultLocal();
+        laufen(DT);
+        modell.tippen(false, -1);
+        laufen(DT);
+        stoerungen.add(Stoerung.NOT_HALT);
+        laufen(DT);
+        long pos = p.zahl(Db.IST_POS_DREHEN);
+        modell.tippen(false, -1);
+        laufen(0.3);
+        assertEquals(pos, p.zahl(Db.IST_POS_DREHEN), "bei Alarm keine Tippfahrt");
+        assertFalse(p.bool(Db.ST_DREHEN_BEWEGUNG));
+    }
+
+    @Test
+    void klemmenderShutterMeldetNachZeitAlarmUndPultQuittiert() {
+        stoerungen.add(Stoerung.SHUTTER_KLEMMT);
+        p.setzen(Db.IN_SHUTTER_OPEN, true);
+        laufen(5);
+        assertEquals(0, p.zahl(Db.IST_POS_SHUTTER));
+        assertFalse(p.bool(Db.SUMMENALARM));
+        laufen(6);
+        assertTrue(p.bool(Db.SUMMENALARM));
+        assertEquals(16, p.zahl(Db.ALARMWORD) & 16, "Alarm-Bit 4");
+        modell.pultQuittieren();
+        laufen(DT);
+        assertFalse(p.bool(Db.SUMMENALARM), "Shutter steht – quittierbar");
+        assertEquals(0, p.zahl(Db.IST_POS_SHUTTER), "kein Wiederanlauf nach dem Quittieren");
+        p.setzen(Db.IN_SHUTTER_OPEN, true);
+        laufen(11);
+        assertTrue(p.bool(Db.SUMMENALARM), "klemmt noch: neuer Fahrversuch -> wieder Alarm");
+        stoerungen.remove(Stoerung.SHUTTER_KLEMMT);
+        modell.pultQuittieren();
+        laufen(DT);
+        assertFalse(p.bool(Db.SUMMENALARM));
+        p.setzen(Db.IN_SHUTTER_OPEN, true);
+        laufen(1);
+        assertTrue(p.zahl(Db.IST_POS_SHUTTER) > 0, "frei: fährt wieder");
+    }
+
+    @Test
+    void blockierterDrehantriebLaesstDenShutterFahren() {
+        stoerungen.add(Stoerung.ANTRIEB_BLOCKIERT);
+        p.setzen(Db.IN_SHUTTER_OPEN, true);
+        laufen(2);
+        assertTrue(p.zahl(Db.IST_POS_SHUTTER) > 0);
+    }
+
+    @Test
+    void spsNeustartStopptAllesUndKostetDieReferenz() {
+        p.setzen(Db.SOLL_POS_DREHEN, 9000);
+        p.setzen(Db.IN_START_DREHEN, true);
+        laufen(1);
+        modell.spsNeustart();
+        laufen(DT);
+        long pos = p.zahl(Db.IST_POS_DREHEN);
+        boolean livebit = p.bool(Db.LIVEBIT);
+        laufen(2);
+        assertEquals(pos, p.zahl(Db.IST_POS_DREHEN), "steht");
+        assertEquals(livebit, p.bool(Db.LIVEBIT), "Livebit steht während des Neustarts");
+        assertFalse(p.bool(Db.BEREIT));
+        assertFalse(p.bool(Db.REFERENZIERT));
+        laufen(KuppelModell.NEUSTART_S);
+        assertTrue(p.bool(Db.BEREIT), "danach wieder bereit");
+        assertFalse(p.bool(Db.REFERENZIERT), "aber nicht referenziert");
+        assertEquals(pos, p.zahl(Db.IST_POS_DREHEN), "kein Wiederanlauf");
+    }
+
+    @Test
+    void referenzVerlierenUndKlimaAendern() {
+        modell.referenzVerlieren();
+        modell.umgebung(-4.0, null, 95.0, 150.0);
+        laufen(DT);
+        assertFalse(p.bool(Db.REFERENZIERT));
+        assertTrue(Math.abs(p.zahl(Db.TEMPERATUR_OBEN) + 40) <= 1, "-4,0 °C");
+        assertTrue(Math.abs(p.zahl(Db.TEMPERATUR_UNTEN) - 100) <= 1, "unverändert 10,0 °C");
+        assertTrue(Math.abs(p.zahl(Db.FEUCHTE_UNTEN) - 1000) <= 1, "auf 100 % begrenzt");
+    }
 }

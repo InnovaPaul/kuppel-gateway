@@ -21,6 +21,14 @@ public final class Prozessabbild {
     private final Map<String, VariablenTyp> typen = new LinkedHashMap<>();
     private final Map<String, Object> werte = new LinkedHashMap<>();
     private final Set<String> geaendert = new LinkedHashSet<>();
+    private final java.util.ArrayDeque<Eintrag> protokoll = new java.util.ArrayDeque<>();
+
+    /** Ein Eintrag im Befehlsprotokoll: Wert einer {@code IN_*}-Variable geändert (vom Client oder von der SPS). */
+    public record Eintrag(long zeitMs, String schluessel, Object wert, boolean vonSps) {
+    }
+
+    /** So viele Einträge behält das Befehlsprotokoll. */
+    public static final int PROTOKOLL_LAENGE = 40;
 
     public static String schluessel(String struktur, String variable) {
         return struktur + "." + variable;
@@ -71,6 +79,7 @@ public final class Prozessabbild {
         Object alt = werte.put(schluessel, neu);
         if (!neu.equals(alt)) {
             geaendert.add(schluessel);
+            protokollieren(schluessel, neu, true);
         }
     }
 
@@ -78,8 +87,28 @@ public final class Prozessabbild {
     public synchronized void uebernehmen(String schluessel, Object wert) {
         VariablenTyp typ = typen.get(schluessel);
         if (typ != null && wert != null) {
-            werte.put(schluessel, typ.wandeln(wert));
+            Object neu = typ.wandeln(wert);
+            Object alt = werte.put(schluessel, neu);
+            if (!neu.equals(alt)) protokollieren(schluessel, neu, false);
         }
+    }
+
+    private void protokollieren(String schluessel, Object wert, boolean vonSps) {
+        if (!schluessel.startsWith("IN_")) return;
+        protokoll.addLast(new Eintrag(System.currentTimeMillis(), schluessel, wert, vonSps));
+        while (protokoll.size() > PROTOKOLL_LAENGE) protokoll.removeFirst();
+    }
+
+    /** Alle Werte als Zahl bzw. Boolean (UShort als int), Reihenfolge wie angelegt. */
+    public synchronized Map<String, Object> alle() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        werte.forEach((k, w) -> m.put(k, w instanceof UShort u ? u.intValue() : w));
+        return m;
+    }
+
+    /** Die letzten Änderungen an {@code IN_*}-Variablen, älteste zuerst. */
+    public synchronized java.util.List<Eintrag> protokoll() {
+        return java.util.List.copyOf(protokoll);
     }
 
     /** Liefert die seit dem letzten Aufruf geänderten Schlüssel und setzt die Liste zurück. */

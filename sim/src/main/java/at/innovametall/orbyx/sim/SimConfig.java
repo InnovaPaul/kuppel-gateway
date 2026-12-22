@@ -19,7 +19,8 @@ public record SimConfig(
         Handshake handshake,
         Drehen drehen,
         Shutter shutter,
-        Umgebung umgebung) {
+        Umgebung umgebung,
+        Web web) {
 
     public record OpcUa(String bindAddress, int port, String hostname) {
     }
@@ -57,10 +58,14 @@ public record SimConfig(
     public record Umgebung(double temperaturOben, double temperaturUnten, double feuchteOben, double feuchteUnten) {
     }
 
+    /** Webseite des Simulators (Ansicht und Ereignisknöpfe). Fehlt der Abschnitt, ist sie aus. */
+    public record Web(String bindAddress, int port) {
+    }
+
     /** Kopie mit anderem Port und Zeitfaktor (für Tests). */
     public SimConfig mit(int port, double neuerZeitfaktor) {
         return new SimConfig(gatewayConfig, new OpcUa(opcua.bindAddress(), port, opcua.hostname()),
-                taktMs, neuerZeitfaktor, handshake, drehen, shutter, umgebung);
+                taktMs, neuerZeitfaktor, handshake, drehen, shutter, umgebung, web);
     }
 
     /** Kopie mit anderem Handshake bzw. Shutter-Betrieb (für Tests). */
@@ -69,7 +74,7 @@ public record SimConfig(
                 new Handshake(ruecksetzen.name(), ausloesung.name()), drehen,
                 new Shutter(shutterBetrieb.name(), shutter.geschwindigkeit(), shutter.positionZu(),
                         shutter.positionOffen(), shutter.startposition()),
-                umgebung);
+                umgebung, web);
     }
 
     public static SimConfig laden(Path datei) throws IOException {
@@ -106,6 +111,7 @@ public record SimConfig(
             if (shutter.geschwindigkeit() <= 0) fehler.add("shutter.geschwindigkeit muss > 0 sein");
             if (shutter.positionOffen() == shutter.positionZu()) fehler.add("shutter: offen und zu sind gleich");
         }
+        if (web != null && (web.port() < 0 || web.port() > 65535)) fehler.add("web.port ungültig: " + web.port());
         if (!fehler.isEmpty()) {
             throw new IllegalArgumentException("Ungültige sim.yaml:\n  - " + String.join("\n  - ", fehler));
         }

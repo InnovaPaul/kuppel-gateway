@@ -88,13 +88,21 @@
   - Umschaltbar in `sim/sim.yaml`: Handshake (SPS/Gateway setzt zurück), Auslösung (Flanke/Zustand),
     Shutter (Startbefehl/Tippbetrieb), Geschwindigkeiten, Grenzen, Zeitfaktor.
   - Störungsschalter im OPC-UA-Ordner `Simulator`: NotHaltAusgeloest, SicherheitslukeOffen, Summenalarm,
-    AntriebBlockiert, WetterstationNichtOk, LivebitEingefroren.
+    AntriebBlockiert (nur Drehantrieb), ShutterKlemmt, WetterstationNichtOk, LivebitEingefroren.
   - Alarm-/Warnword-Bits sind eine Simulator-eigene Belegung (Bit 0 Not-Halt, 1 Luke, 2 Summenalarm,
-    3 Antrieb blockiert; Warnung Bit 0 Wetter) – die echte Belegung ist offen.
-  - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
+    3 Drehantrieb blockiert, 4 Shutter klemmt; Warnung Bit 0 Wetter) – die echte Belegung ist offen.
+  - **Webseite des Simulators** `http://localhost:8081/` (`web:` in `sim/sim.yaml`, JDK-HTTP-Server, kein Teil
+    des Gateways): Kuppel live von der Seite (nach Foto: Kugel auf Container, Shutter fährt über den Zenit, Licht im
+    Spalt, Container-Licht, Lüfter, Heizung) und von oben (Soll vom Gateway, Home, Blickrichtung), Zustand der SPS,
+    Befehlsprotokoll `IN_*` mit Quittung. Knöpfe für Störungen und Ereignisse: SPS-Neustart (5 s, danach nicht
+    referenziert), Referenz verloren, Wetter-/Klimaszenarien, **Bedienpult vor Ort** (Schlüsselschalter
+    Local/Remote, Quittieren, Tipptasten Drehen/Shutter nur Local ohne Alarm, Totmann 0,5 s).
+    Die Seite schreibt nie in `IN_*` – nur, was vor Ort passieren kann. Ersetzt UaExpert für Störungen.
+  - Tests: `KuppelModellTest` (30), `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), `SimWebTest` (5), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **ConformU** gegen Switch/0 laufen lassen (Entwickler, Windows) und Befunde beheben.
+1. **ConformU** gegen Switch/0 laufen lassen (Entwickler, Windows) und Befunde beheben. Danach Gateway-Verhalten mit den
+   Ereignisknöpfen des Simulators durchspielen (Neustart, Local, Klemmen, Livebit).
 2. **`api` + Weboberfläche**: eigene REST-API (Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
 3. **`events` + `mqtt`**: CommandEvent-Verteiler (hängt an `BefehlBeobachter`), asynchroner MQTT-Sender.
@@ -149,6 +157,7 @@
   Zustands-Auslösung den Befehl später unerwartet ausführen (z. B. nach einem Reset). Das ist kein Wiederholen.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
+- Shutter-Öffnungswinkel: geht er wirklich nur ~90° auf (Annahme `offenGrad: 90`) oder über den Zenit? Klärt der Entwickler.
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
 - Handshake: Annahme „SPS setzt zurück“ (festgelegt 2026-12-22) – von der SPS-Seite bestätigen lassen.
 - Reagiert die SPS auf die steigende Flanke oder auf den Zustand 1? (Bei „Zustand“ + Bit bleibt stehen fährt die
@@ -200,3 +209,6 @@
 - 2026-12-22: ConformU Dome/0 ohne Befund. Statusseite: Drehen-Kachel neu aufgeteilt (Kompass kleiner neben dem
   Azimut, Werte darunter – passte vorher nicht in die Kachel), Kompassnadel nimmt über Nord den kurzen Weg,
   Plakette „Nur-Lese-Modus“ wird wieder korrekt ausgeblendet (`[hidden]` galt nicht bei eigener `display`-Regel).
+- 2026-12-22: Simulator-Webseite (Port 8081) mit Kuppel-Ansicht, Ereignisknöpfen und Bedienpult vor Ort.
+  Neu im Modell: Störung ShutterKlemmt (AntriebBlockiert betrifft nur noch den Drehantrieb), SPS-Neustart,
+  Referenz verloren, Klima änderbar, Local/Remote/Quittieren/Tippen vor Ort.

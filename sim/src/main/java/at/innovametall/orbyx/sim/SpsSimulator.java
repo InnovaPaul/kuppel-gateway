@@ -120,6 +120,16 @@ public final class SpsSimulator implements AutoCloseable {
         return modell;
     }
 
+    /** Prozessabbild (Werte aller DB-Variablen, Befehlsprotokoll) – für die Webseite des Simulators. */
+    public Prozessabbild abbild() {
+        return abbild;
+    }
+
+    /** Aktuell eingeschaltete Störungen (auch die per OPC UA geschalteten). */
+    public Set<Stoerung> aktiveStoerungen() {
+        return namespace.stoerungen();
+    }
+
     /** Störung ein-/ausschalten (gleiche Wirkung wie der Schalter im OPC-UA-Ordner {@code Simulator}). */
     public void stoerung(Stoerung stoerung, boolean aktiv) {
         namespace.stoerungSetzen(stoerung, aktiv);

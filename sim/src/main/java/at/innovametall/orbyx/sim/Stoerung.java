@@ -12,8 +12,10 @@ public enum Stoerung {
     SICHERHEITSLUKE_OFFEN("SicherheitslukeOffen", 1),
     /** Allgemeiner Alarm der SPS: Alarm-Bit 2. */
     SUMMENALARM("Summenalarm", 2),
-    /** Antrieb dreht sich nicht, obwohl er soll; nach {@code drehen.blockierAlarmNachS} Alarm-Bit 3. */
+    /** Drehantrieb bewegt sich nicht, obwohl er soll (z. B. Eis, Schnee); nach {@code drehen.blockierAlarmNachS} Alarm-Bit 3. */
     ANTRIEB_BLOCKIERT("AntriebBlockiert", -1),
+    /** Shutter bewegt sich nicht (z. B. Eis, Endschalter, Kette); nach {@code drehen.blockierAlarmNachS} Alarm-Bit 4. */
+    SHUTTER_KLEMMT("ShutterKlemmt", -1),
     /** Wetterstation meldet „nicht OK“: {@code bWetterstation = 0}, Warnung (Warn-Bit 0), kein Alarm. */
     WETTERSTATION_NICHT_OK("WetterstationNichtOk", -1),
     /** Livebit bleibt stehen (SPS „hängt“). */
@@ -21,6 +23,8 @@ public enum Stoerung {
 
     /** Alarm-Bit für den blockierten Antrieb (wird erst nach Ablauf der Zeit gesetzt). */
     public static final int ALARM_BIT_BLOCKIERT = 3;
+    /** Alarm-Bit für den klemmenden Shutter (wird erst nach Ablauf der Zeit gesetzt). */
+    public static final int ALARM_BIT_SHUTTER_KLEMMT = 4;
     /** Warn-Bit für Wetterstation nicht OK. */
     public static final int WARN_BIT_WETTER = 0;
 

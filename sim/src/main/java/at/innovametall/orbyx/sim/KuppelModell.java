@@ -55,6 +55,29 @@ public final class KuppelModell {
     private boolean alarm;
     private int alarmWord;
     private double blockiertSeit;
+    private double klemmtSeit;
+
+    // Bedienpult vor Ort und Ereignisse (Simulator-Webseite): werden im nächsten Takt ausgewertet
+    private boolean pultLocal;
+    private boolean pultRemote;
+    private boolean pultQuittieren;
+    private boolean neustartAnfrage;
+    private boolean referenzVerlorenAnfrage;
+    private int tippDrehen;
+    private double tippDrehenRest;
+    private int tippShutter;
+    private double tippShutterRest;
+    private double neustartRest;
+
+    private double temperaturOben;
+    private double temperaturUnten;
+    private double feuchteOben;
+    private double feuchteUnten;
+
+    /** Totmann der Tipptasten: so lange (Sekunden, Echtzeit) fährt die Kuppel nach dem letzten Tastendruck weiter. */
+    public static final double TIPP_TOTMANN_S = 0.5;
+    /** Dauer eines simulierten SPS-Neustarts (Sekunden, Echtzeit). */
+    public static final double NEUSTART_S = 5.0;
 
     public KuppelModell(SimConfig config) {
         this.config = config;
@@ -63,11 +86,86 @@ public final class KuppelModell {
         this.referenziert = config.drehen().startReferenziert();
         this.shutterPosition = config.shutter().startposition();
         this.shutterZiel = shutterPosition;
+        SimConfig.Umgebung u = config.umgebung();
+        this.temperaturOben = u.temperaturOben();
+        this.temperaturUnten = u.temperaturUnten();
+        this.feuchteOben = u.feuchteOben();
+        this.feuchteUnten = u.feuchteUnten();
+    }
+
+    // ---- Bedienpult vor Ort und Ereignisse ---------------------------------------------------------
+
+    /** Schlüsselschalter vor Ort auf „Local“: Fernsteuerung gesperrt, Tipptasten frei. */
+    public synchronized void pultLocal() {
+        pultLocal = true;
+    }
+
+    /** Schlüsselschalter vor Ort auf „Remote“. */
+    public synchronized void pultRemote() {
+        pultRemote = true;
+    }
+
+    /** Quittiertaste vor Ort (wirkt wie {@code bReset}: nur wenn keine Ursache mehr ansteht). */
+    public synchronized void pultQuittieren() {
+        pultQuittieren = true;
+    }
+
+    /**
+     * Tipptaste Drehen (-1 links, +1 rechts) bzw. Shutter (+1 auf, -1 zu). Nur im Local-Betrieb ohne Alarm.
+     * Totmann: die Fahrt endet {@link #TIPP_TOTMANN_S} nach dem letzten Aufruf.
+     */
+    public synchronized void tippen(boolean shutter, int richtung) {
+        int r = Integer.signum(richtung);
+        if (shutter) {
+            tippShutter = r;
+            tippShutterRest = TIPP_TOTMANN_S;
+        } else {
+            tippDrehen = r;
+            tippDrehenRest = TIPP_TOTMANN_S;
+        }
+    }
+
+    /** SPS-Neustart: Bewegung stoppt, Livebit steht, nicht bereit, danach Drehantrieb nicht mehr referenziert. */
+    public synchronized void spsNeustart() {
+        neustartAnfrage = true;
+    }
+
+    /** Drehantrieb verliert die Referenz (z. B. Geberfehler). */
+    public synchronized void referenzVerlieren() {
+        referenzVerlorenAnfrage = true;
+    }
+
+    /** Klimawerte ändern (z. B. kalte Nacht, Tau); {@code null} = unverändert. */
+    public synchronized void umgebung(Double tOben, Double tUnten, Double fOben, Double fUnten) {
+        if (tOben != null) temperaturOben = Math.max(-40, Math.min(80, tOben));
+        if (tUnten != null) temperaturUnten = Math.max(-40, Math.min(80, tUnten));
+        if (fOben != null) feuchteOben = Math.max(0, Math.min(100, fOben));
+        if (fUnten != null) feuchteUnten = Math.max(0, Math.min(100, fUnten));
     }
 
     /** Ein Simulationsschritt über {@code dt} Sekunden (Simulationszeit). */
     public synchronized void takt(Prozessabbild p, Set<Stoerung> stoerungen, double dt) {
         Set<Stoerung> s = stoerungen.isEmpty() ? EnumSet.noneOf(Stoerung.class) : EnumSet.copyOf(stoerungen);
+        double echtDt = dt / config.zeitfaktor();
+
+        // SPS-Neustart: währenddessen keine Befehle, keine Bewegung, Livebit steht, nicht bereit
+        if (neustartAnfrage) {
+            neustartAnfrage = false;
+            neustartRest = NEUSTART_S;
+            allesStoppen();
+            tippDrehen = 0;
+            tippShutter = 0;
+            referenziert = false;
+        }
+        if (neustartRest > 0) {
+            neustartRest -= echtDt;
+            ausgaengeSchreiben(p, s);
+            return;
+        }
+        if (referenzVerlorenAnfrage) {
+            referenzVerlorenAnfrage = false;
+            referenziert = false;
+        }
 
         // Livebit: wechselt jede Sekunde, außer die SPS "hängt"
         if (!s.contains(Stoerung.LIVEBIT_EINGEFROREN)) {
@@ -89,16 +187,19 @@ public final class KuppelModell {
         }
 
         // Quittieren: nur wenn keine Ursache mehr ansteht
-        if (befehl(p, Db.IN_RESET)) {
+        boolean resetBefehl = befehl(p, Db.IN_RESET);
+        if (resetBefehl || pultQuittieren) {
             if (ursachen == 0) {
                 alarm = false;
                 alarmWord = 0;
                 blockiertSeit = 0;
+                klemmtSeit = 0;
             }
-            quittieren(p, Db.IN_RESET);
+            if (resetBefehl) quittieren(p, Db.IN_RESET);
+            pultQuittieren = false;
         }
 
-        // Betriebsart (Flanke laut Spezifikation)
+        // Betriebsart (Flanke laut Spezifikation) bzw. Schlüsselschalter vor Ort
         if (befehl(p, Db.IN_LOCAL)) {
             local = true;
             quittieren(p, Db.IN_LOCAL);
@@ -107,11 +208,25 @@ public final class KuppelModell {
             local = false;
             quittieren(p, Db.IN_REMOTE);
         }
+        if (pultLocal) {
+            local = true;
+            pultLocal = false;
+        }
+        if (pultRemote) {
+            local = false;
+            pultRemote = false;
+        }
 
         boolean bewegungErlaubt = !alarm && !local;
         if (!bewegungErlaubt) {
             allesStoppen();
         }
+
+        // Tipptasten vor Ort: nur Local ohne Alarm, Totmann
+        tippDrehenRest -= echtDt;
+        tippShutterRest -= echtDt;
+        if (tippDrehenRest <= 0 || !local || alarm) tippDrehen = 0;
+        if (tippShutterRest <= 0 || !local || alarm) tippShutter = 0;
 
         // Stopp-Befehle werden immer angenommen
         if (befehl(p, Db.IN_STOPP_DREHEN)) {
@@ -147,20 +262,54 @@ public final class KuppelModell {
 
         // Bewegungen fortschreiben
         boolean blockiert = s.contains(Stoerung.ANTRIEB_BLOCKIERT);
-        if ((dreht || shutterFaehrt) && blockiert) {
+        if ((dreht || tippDrehen != 0) && blockiert) {
             blockiertSeit += dt;
             if (blockiertSeit >= config.drehen().blockierAlarmNachS()) {
                 alarm = true;
                 alarmWord |= 1 << Stoerung.ALARM_BIT_BLOCKIERT;
                 allesStoppen();
+                tippDrehen = 0;
             }
         } else {
             if (dreht) drehenFortschreiben(dt);
-            if (shutterFaehrt) shutterFortschreiben(dt);
+            if (tippDrehen != 0) {
+                azimut = normieren(azimut + tippDrehen * config.drehen().geschwindigkeit() * dt);
+                drehtInPosition = false;
+            }
             if (!blockiert) blockiertSeit = 0;
+        }
+        boolean klemmt = s.contains(Stoerung.SHUTTER_KLEMMT);
+        if ((shutterFaehrt || tippShutter != 0) && klemmt) {
+            klemmtSeit += dt;
+            if (klemmtSeit >= config.drehen().blockierAlarmNachS()) {
+                alarm = true;
+                alarmWord |= 1 << Stoerung.ALARM_BIT_SHUTTER_KLEMMT;
+                allesStoppen();
+                tippShutter = 0;
+            }
+        } else {
+            if (shutterFaehrt) shutterFortschreiben(dt);
+            if (tippShutter != 0) shutterTippen(dt);
+            if (!klemmt) klemmtSeit = 0;
         }
 
         ausgaengeSchreiben(p, s);
+    }
+
+    private void shutterTippen(double dt) {
+        double auf = config.shutter().positionOffen();
+        double zu = config.shutter().positionZu();
+        double ziel = tippShutter > 0 ? auf : zu;
+        double rest = ziel - shutterPosition;
+        double schritt = config.shutter().geschwindigkeit() * dt;
+        if (Math.abs(rest) <= schritt) {
+            shutterPosition = ziel;
+            shutterInPosition = true;
+            tippShutter = 0;
+        } else {
+            shutterPosition += Math.signum(rest) * schritt;
+            shutterInPosition = false;
+        }
     }
 
     // ---- Befehle -------------------------------------------------------------------------------------
@@ -279,8 +428,12 @@ public final class KuppelModell {
         boolean lukeZu = !s.contains(Stoerung.SICHERHEITSLUKE_OFFEN);
         boolean wetterOk = !s.contains(Stoerung.WETTERSTATION_NICHT_OK);
 
+        boolean neustart = neustartRest > 0;
+        boolean drehtJetzt = dreht || tippDrehen != 0;
+        boolean shutterJetzt = shutterFaehrt || tippShutter != 0;
+
         p.setzen(Db.LIVEBIT, livebit);
-        p.setzen(Db.BEREIT, !alarm && !local && notHaltOk && lukeZu);
+        p.setzen(Db.BEREIT, !neustart && !alarm && !local && notHaltOk && lukeZu);
         p.setzen(Db.SUMMENALARM, alarm);
         p.setzen(Db.SUMMENWARNUNG, !wetterOk);
         p.setzen(Db.ALARMWORD, alarmWord);
@@ -292,19 +445,21 @@ public final class KuppelModell {
         p.setzen(Db.REMOTE_AKTIV, !local);
         p.setzen(Db.REFERENZIERT, referenziert);
 
-        p.setzen(Db.ST_DREHEN_BEWEGUNG, dreht);
+        double vDrehen = dreht ? drehGeschwindigkeit : config.drehen().geschwindigkeit();
+        double vShutter = shutterFaehrt ? shutterGeschwindigkeit : config.shutter().geschwindigkeit();
+        p.setzen(Db.ST_DREHEN_BEWEGUNG, drehtJetzt);
         p.setzen(Db.ST_DREHEN_IN_POS, drehtInPosition);
-        p.setzen(Db.IST_DREHEN_BEWEGUNG, dreht);
+        p.setzen(Db.IST_DREHEN_BEWEGUNG, drehtJetzt);
         p.setzen(Db.IST_DREHEN_IN_POS, drehtInPosition);
         p.setzen(Db.IST_POS_DREHEN, Math.round(azimut * 100));
-        p.setzen(Db.IST_V_DREHEN, dreht ? Math.round(drehGeschwindigkeit * 100) : 0);
+        p.setzen(Db.IST_V_DREHEN, drehtJetzt ? Math.round(vDrehen * 100) : 0);
 
-        p.setzen(Db.ST_SHUTTER_BEWEGUNG, shutterFaehrt);
+        p.setzen(Db.ST_SHUTTER_BEWEGUNG, shutterJetzt);
         p.setzen(Db.ST_SHUTTER_IN_POS, shutterInPosition);
-        p.setzen(Db.IST_SHUTTER_BEWEGUNG, shutterFaehrt);
+        p.setzen(Db.IST_SHUTTER_BEWEGUNG, shutterJetzt);
         p.setzen(Db.IST_SHUTTER_IN_POS, shutterInPosition);
         p.setzen(Db.IST_POS_SHUTTER, Math.round(shutterPosition * 100));
-        p.setzen(Db.IST_V_SHUTTER, shutterFaehrt ? Math.round(shutterGeschwindigkeit * 100) : 0);
+        p.setzen(Db.IST_V_SHUTTER, shutterJetzt ? Math.round(vShutter * 100) : 0);
 
         // Rückmeldungen spiegeln die Befehle
         p.setzen(Db.LUEFTER, p.bool(Db.IN_LUEFTER));
@@ -314,11 +469,10 @@ public final class KuppelModell {
         p.setzen(Db.LICHT_CONTAINER_WEISS, p.bool(Db.IN_LICHT_CONTAINER_WEISS));
         p.setzen(Db.LICHT_CONTAINER_ROT, p.bool(Db.IN_LICHT_CONTAINER_ROT));
 
-        SimConfig.Umgebung u = config.umgebung();
-        p.setzen(Db.TEMPERATUR_OBEN, zehntel(u.temperaturOben()));
-        p.setzen(Db.TEMPERATUR_UNTEN, zehntel(u.temperaturUnten()));
-        p.setzen(Db.FEUCHTE_OBEN, zehntel(u.feuchteOben()));
-        p.setzen(Db.FEUCHTE_UNTEN, zehntel(u.feuchteUnten()));
+        p.setzen(Db.TEMPERATUR_OBEN, zehntel(temperaturOben));
+        p.setzen(Db.TEMPERATUR_UNTEN, zehntel(temperaturUnten));
+        p.setzen(Db.FEUCHTE_OBEN, zehntel(feuchteOben));
+        p.setzen(Db.FEUCHTE_UNTEN, zehntel(feuchteUnten));
     }
 
     /** Wert x 10 mit leichtem Rauschen (±0,1). */
@@ -338,5 +492,23 @@ public final class KuppelModell {
 
     public synchronized boolean alarm() {
         return alarm;
+    }
+
+    /** Zusätzlicher Zustand für die Webseite (was nicht im DB steht). */
+    public synchronized Map<String, Object> anzeige() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("azimut", azimut);
+        m.put("shutter", shutterPosition);
+        m.put("shutterZu", config.shutter().positionZu());
+        m.put("shutterOffen", config.shutter().positionOffen());
+        m.put("homeAzimut", config.drehen().homePosition());
+        m.put("local", local);
+        m.put("tippDrehen", tippDrehen);
+        m.put("tippShutter", tippShutter);
+        m.put("neustartRestS", Math.max(0, neustartRest));
+        m.put("referenzFahrt", referenzFahrt);
+        m.put("zeitfaktor", config.zeitfaktor());
+        m.put("handshake", config.handshake().startbitsRuecksetzen() + "/" + config.handshake().ausloesung());
+        return m;
     }
 }

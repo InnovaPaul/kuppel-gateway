@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbyx Kuppel-Simulator</title>
+  <link rel="stylesheet" href="sim.css">
+</head>
+<body>
+<header>
+  <div class="titel"><span class="marke">Orbyx</span> Kuppel-Simulator <span class="hinweis">nur Simulator – keine echte Anlage</span></div>
+  <div class="kopf-rechts">
+    <span id="strom" class="plakette">verbinde …</span>
+    <span id="opcua" class="leise"></span>
+  </div>
+</header>
+
+<main>
+  <section class="karte ansicht">
+    <div class="karte-kopf">
+      <h2>Kuppel</h2>
+      <div class="kamera">
+        <button type="button" data-kamera="-45" title="Ansicht nach links drehen">⟲</button>
+        <span id="kamera-text">Blick von Süden</span>
+        <button type="button" data-kamera="45" title="Ansicht nach rechts drehen">⟳</button>
+        <label><input type="checkbox" id="folgen"> Spalt folgen</label>
+      </div>
+    </div>
+    <div class="ansicht-inhalt">
+      <svg id="seite" viewBox="0 0 520 470" aria-label="Kuppel von der Seite"></svg>
+      <div class="ansicht-rechts">
+        <svg id="oben" viewBox="-120 -120 240 240" aria-label="Kuppel von oben"></svg>
+        <div class="legende">
+          <span><i class="l-ist"></i>Spalt (Ist)</span>
+          <span><i class="l-soll"></i>Soll vom Gateway</span>
+          <span><i class="l-home"></i>Home</span>
+          <span><i class="l-kamera"></i>Blickrichtung</span>
+        </div>
+        <div class="grosswerte">
+          <div><span class="leise">Azimut</span><b id="w-azimut">–</b></div>
+          <div><span class="leise">Shutter</span><b id="w-shutter">–</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="karte">
+    <h2>Zustand der SPS</h2>
+    <div class="lampen" id="lampen"></div>
+  </section>
+
+  <section class="karte">
+    <h2>Ereignisse simulieren</h2>
+    <div class="gruppen" id="ereignisse"></div>
+  </section>
+
+  <section class="karte">
+    <h2>Bedienpult vor Ort</h2>
+    <div class="pult">
+      <div class="pult-zeile">
+        <span class="leise">Schlüsselschalter</span>
+        <div class="segment">
+          <button type="button" id="pult-remote">Remote</button>
+          <button type="button" id="pult-local">Local</button>
+        </div>
+        <button type="button" id="pult-quittieren" class="quittieren">Quittieren</button>
+      </div>
+      <p class="erklaerung">Local sperrt die Fernsteuerung (Gateway). Tipptasten fahren nur im Local-Betrieb ohne Alarm
+        und nur solange gedrückt (Totmann).</p>
+      <div class="tipp">
+        <div>
+          <span class="leise">Drehen</span>
+          <button type="button" class="tipptaste" data-achse="drehen" data-richtung="-1">◀ links</button>
+          <button type="button" class="tipptaste" data-achse="drehen" data-richtung="1">rechts ▶</button>
+        </div>
+        <div>
+          <span class="leise">Shutter</span>
+          <button type="button" class="tipptaste" data-achse="shutter" data-richtung="1">▲ auf</button>
+          <button type="button" class="tipptaste" data-achse="shutter" data-richtung="-1">▼ zu</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="karte">
+    <h2>Klima</h2>
+    <div class="klima" id="klima">
+      <label>Temperatur oben <input type="number" step="0.5" data-klima="temperaturOben"> °C</label>
+      <label>Temperatur unten <input type="number" step="0.5" data-klima="temperaturUnten"> °C</label>
+      <label>Feuchte oben <input type="number" step="1" data-klima="feuchteOben"> %</label>
+      <label>Feuchte unten <input type="number" step="1" data-klima="feuchteUnten"> %</label>
+    </div>
+    <p class="erklaerung">Werte gelten sofort (Enter oder Feld verlassen). Szenarien setzen mehrere Werte auf einmal.</p>
+  </section>
+
+  <section class="karte breit">
+    <h2>Befehle vom Gateway (IN_*)</h2>
+    <table class="protokoll">
+      <thead><tr><th>Zeit</th><th>Variable</th><th>Wert</th><th>von</th></tr></thead>
+      <tbody id="protokoll"><tr><td colspan="4" class="leise">noch keine</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<footer id="fuss" class="leise"></footer>
+<script src="sim.js"></script>
+</body>
+</html>
