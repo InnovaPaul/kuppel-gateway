@@ -24,7 +24,10 @@ Das Gateway läuft auf einem IPC **ohne Bildschirm** als systemd-Dienst. Bedient
 
 ## Befehle
 - Bauen: `.\gradlew.bat build` (Windows) bzw. `./gradlew build` (Linux)
-- Tests: `.\gradlew.bat test`
+- Tests: `.\gradlew.bat test` (Gateway und Simulator), nur Simulator: `.\gradlew.bat :sim:test`
+- SPS-Simulator starten: `.\gradlew.bat :sim:run` oder `java -jar sim\build\libs\kuppel-sim-<version>-all.jar`
+  (aus der Projektwurzel; Endpunkt `opc.tcp://localhost:4840`, Einstellungen in `sim/sim.yaml`, Störungen im
+  OPC-UA-Ordner `Simulator`, z. B. mit UaExpert schalten)
 - Nach jeder Änderung Tests laufen lassen; nur mit grünen Tests committen.
 
 ## Projektstruktur (Ziel)
@@ -43,7 +46,8 @@ src/main/resources/web/    Weboberfläche (statische Dateien, im JAR enthalten, 
   mqtt/        MQTT-Sender, hängt am Verteiler, asynchron
   config/      Laden und Prüfen der Konfiguration
 src/test/java/...
-sim/           SPS-Simulator: OPC-UA-Server (Milo) mit denselben Variablen wie der echte DB
+sim/           SPS-Simulator (Gradle-Teilprojekt): OPC-UA-Server (Milo) mit denselben Variablen/NodeIds wie der
+               echte DB (liest config/gateway.yaml), Kuppelmodell, Störungsschalter. Nie Teil des Gateway-JARs.
 scripts/       Alpyca-Testskripte, systemd-Unit
 ```
 

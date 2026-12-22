@@ -1,0 +1,49 @@
+# SPS-Simulator – Konfiguration
+#
+# Der Simulator verhält sich an der OPC-UA-Schnittstelle wie die Kuppel-SPS (DB_Ascom).
+# Die Variablen und NodeIds kommen aus derselben config/gateway.yaml wie beim Gateway.
+# Alle Winkel und Geschwindigkeiten hier sind TESTWERTE, bis die echten Werte der Anlage feststehen.
+
+# Pfad zur Gateway-Konfiguration (relativ zum Arbeitsverzeichnis = Projektwurzel)
+gatewayConfig: "config/gateway.yaml"
+
+opcua:
+  bindAddress: "0.0.0.0"
+  port: 4840
+  # Hostname in den Endpunkt-Beschreibungen; Clients verbinden sich mit opc.tcp://<hostname>:<port>
+  hostname: "localhost"
+
+# Takt der Simulation und Zeitraffer (1.0 = Echtzeit; Tests nutzen z. B. 20)
+taktMs: 100
+zeitfaktor: 1.0
+
+handshake:
+  # Wer setzt Start-/Stopp-Bits zurück? "sps" (Simulator, sobald der Befehl übernommen ist) oder "gateway"
+  startbitsRuecksetzen: "sps"
+  # Wie reagiert die SPS auf Start-/Stopp-Bits? "flanke" (Wechsel 0 -> 1) oder "zustand" (solange 1)
+  ausloesung: "flanke"
+
+drehen:
+  # Standardgeschwindigkeit in °/s, wenn IN_SollwerteDrehen.iGeschwindigkeitDrehen = 0 ist
+  geschwindigkeit: 3.0
+  startposition: 0.0
+  homePosition: 0.0
+  # Ist der Drehantrieb beim Start schon referenziert?
+  startReferenziert: true
+  # Nach dieser Zeit ohne Fortschritt (Störung "AntriebBlockiert") meldet der Simulator einen Alarm (Sekunden)
+  blockierAlarmNachS: 10.0
+
+shutter:
+  # "start": bShutter_open/_close starten eine Fahrt bis zur Endlage.
+  # "tippen": der Shutter fährt nur, solange bShutter_open/_close = 1 ist.
+  betrieb: "start"
+  geschwindigkeit: 2.0
+  positionZu: 0.0
+  positionOffen: 90.0
+  startposition: 0.0
+
+umgebung:
+  temperaturOben: 12.5
+  temperaturUnten: 10.0
+  feuchteOben: 55.0
+  feuchteUnten: 60.0

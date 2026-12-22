@@ -18,20 +18,33 @@
   - Logback: Konsole + rollierende Datei (`LOG_DIR`, `LOG_LEVEL`).
   - `GatewayMain` lädt nur die Config und beendet sich – **noch keine Verbindung zur SPS**.
   - Tests: `ConfigLoaderTest`, 11 Tests, alle grün.
+- **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
+  - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
+    (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
+    Datentyp aus dem Präfix (b=Bool, i=Int16, di=Int32, w=UInt16). `IN_*` schreibbar, `OUT_*` nur lesbar.
+  - Kuppelmodell (`KuppelModell`, ohne OPC UA testbar): Livebit 1 s, Drehen (kürzester Weg über 0°),
+    Shutter (Grenzen), Referenzieren, Stopp, Local/Remote, Rückmeldungen Licht/Lüfter/Heizung, Temperatur/Feuchte.
+  - Sicherheit: Not-Halt, offene Luke, Summenalarm oder blockierter Antrieb stoppen sofort; Alarm bleibt bis
+    `bReset` (nur wenn Ursache weg). Abgelehnte Befehle werden nicht quittiert. Kein Wiederanlauf nach Reset.
+  - Umschaltbar in `sim/sim.yaml`: Handshake (SPS/Gateway setzt zurück), Auslösung (Flanke/Zustand),
+    Shutter (Startbefehl/Tippbetrieb), Geschwindigkeiten, Grenzen, Zeitfaktor.
+  - Störungsschalter im OPC-UA-Ordner `Simulator`: NotHaltAusgeloest, SicherheitslukeOffen, Summenalarm,
+    AntriebBlockiert, WetterstationNichtOk, LivebitEingefroren.
+  - Alarm-/Warnword-Bits sind eine Simulator-eigene Belegung (Bit 0 Not-Halt, 1 Luke, 2 Summenalarm,
+    3 Antrieb blockiert; Warnung Bit 0 Wetter) – die echte Belegung ist offen.
+  - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **SPS-Simulator in `sim/`**: OPC-UA-Server (Milo) mit denselben Variablen/NodeIds wie `gateway.yaml`,
-   Livebit toggelt, einfache Bewegungslogik (Drehen, Shutter). Voraussetzung für alles Weitere (Regel 5).
-2. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
+1. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
    Livebit-Überwachung. Interface für `dome`.
    **Danach: einfache Statusseite** (Weboberfläche, nur lesen) als Hilfe beim Entwickeln gegen den Simulator.
-3. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
-4. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
+2. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
+3. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
    https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
-5. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
+4. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
-6. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
-7. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
+5. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
+6. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
 ## Entscheidungen
 - 2026-12-18: Hauptbranch heißt `main` (GitHub: InnovaPaul/kuppel-gateway, `master` gelöscht).
@@ -53,10 +66,17 @@
   Der IPC läuft **ohne Bildschirm**; bedient wird per Browser von einem anderen Rechner im Netz.
   Zuerst eine reine Statusseite (nach Schritt 2), Steuerung mit der eigenen API (Schritt 5).
   **Vorerst ohne Login** (nur in abgeschottetem Netz betreiben); Befehle laufen über `dome` mit allen Sicherheitsprüfungen.
+- 2026-12-22: Simulator: Port 4840; Standard-Handshake „SPS setzt Startbits zurück, sobald sie den Befehl übernommen
+  hat“ (Wechsel auf 0 = Quittung); Testwerte Shutter zu 0° / offen 90°, Drehen 3 °/s, Shutter 2 °/s.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
-- Handshake: Wer setzt Startbits zurück, wann?
+- Handshake: Annahme „SPS setzt zurück“ (festgelegt 2026-12-22) – von der SPS-Seite bestätigen lassen.
+- Reagiert die SPS auf die steigende Flanke oder auf den Zustand 1? (Bei „Zustand“ + Bit bleibt stehen fährt die
+  Kuppel nach einem Reset wieder los – Test `zustandsAusloesungFaehrtNachResetWiederLos`.)
+- `bShutter_open`/`bShutter_close`: Startbefehl oder Tippbetrieb? (Excel: „0=keine Bewegung, 1=öffnen“)
+- Shutter-Winkel offen/zu und Geschwindigkeiten der echten Anlage (Simulator nutzt Testwerte).
+- Belegung von wAlarmword/wWarnword.
 - Shutter offen/zu: Endschalter oder Positionswert?
 - Park-Position vorhanden?
 - Gateway-Livebit an die SPS und Verhalten bei Ausfall
@@ -79,3 +99,4 @@
 - 2026-12-18: Discovery gestrichen, `alpaca.bindAddress` in die Config aufgenommen (11 Tests grün).
 - 2026-12-18: Alpaca-API und alpyca ausgewertet → `docs/ALPACA-REFERENZ.md`; Entscheidung Switch/0 + eigene API.
 - 2026-12-22: Entscheidung Weboberfläche (IPC ohne Bildschirm, vorerst ohne Login, Statusseite früh).
+- 2026-12-22: SPS-Simulator umgesetzt (29 Tests grün, Gateway 11 Tests grün).

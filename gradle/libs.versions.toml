@@ -9,6 +9,7 @@ shadow = "9.6.1"
 
 [libraries]
 milo-client = { module = "org.eclipse.milo:milo-sdk-client", version.ref = "milo" }
+milo-server = { module = "org.eclipse.milo:milo-sdk-server", version.ref = "milo" }
 javalin = { module = "io.javalin:javalin", version.ref = "javalin" }
 paho-mqtt = { module = "org.eclipse.paho:org.eclipse.paho.client.mqttv3", version.ref = "paho" }
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson" }
