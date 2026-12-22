@@ -2,6 +2,7 @@ package at.innovametall.orbyx.api;
 
 import at.innovametall.orbyx.dome.Kuppel;
 import at.innovametall.orbyx.dome.KuppelDiagnose;
+import at.innovametall.orbyx.dome.KuppelStatus;
 import at.innovametall.orbyx.http.HttpModul;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -90,12 +91,30 @@ public final class StatusApi implements HttpModul {
         Map<String, Object> antwort = new LinkedHashMap<>();
         antwort.put("gateway", gatewayInfo);
         antwort.put("sps", sps);
+        antwort.put("kuppel", kuppelJson(kuppel.status()));
         antwort.put("werte", d.werte());
         try {
             return json.writeValueAsString(antwort);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Status nicht als JSON darstellbar", e);
         }
+    }
+
+    /** Kuppel-Status in echten Einheiten (unbekannt = null). */
+    private static Map<String, Object> kuppelJson(KuppelStatus s) {
+        Map<String, Object> k = new LinkedHashMap<>();
+        k.put("azimutGrad", s.azimutGrad());
+        k.put("sollAzimutGrad", s.sollAzimutGrad());
+        k.put("slewing", s.slewing());
+        k.put("atHome", s.atHome());
+        k.put("referenziert", s.referenziert());
+        k.put("shutterGrad", s.shutterGrad());
+        k.put("shutterStatus", s.shutterStatus().name());
+        k.put("shutterStatusAlpaca", s.shutterStatus().alpacaWert());
+        Map<String, Object> geraete = new LinkedHashMap<>();
+        s.geraete().forEach((g, an) -> geraete.put(g.name(), an));
+        k.put("geraete", geraete);
+        return k;
     }
 
     private void aenderungenSenden() {

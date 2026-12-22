@@ -10,14 +10,14 @@
 - **Phase 1 (Projektgerüst) abgeschlossen** und auf GitHub (`main`).
   - Gradle mit Java 21, Versionskatalog `gradle/libs.versions.toml`, Fat-JAR über Shadow
     (`build/libs/kuppel-gateway-<version>-all.jar`).
-  - Paketstruktur nach CLAUDE.md angelegt; `config`, `plc`, `http` und Teile von `dome`/`api` sind umgesetzt.
+  - Paketstruktur nach CLAUDE.md angelegt; `config`, `plc`, `http`, `dome` und ein Teil von `api` sind umgesetzt.
   - `config/gateway.yaml` mit Platzhaltern: Simulator-Endpunkt, `readOnly: true`, 57 NodeIds im Schema
     `ns=3;s="DB_Ascom"."Struktur"."Variable"` (ungeprüft), MQTT abgeschaltet.
   - `ConfigLoader`: Umgebungsvariablen `${NAME}` / `${NAME:-Standard}`, Prüfung aller Werte,
     unbekannte Schlüssel sind Fehler, Passwörter im Log maskiert.
   - Logback: Konsole + rollierende Datei (`LOG_DIR`, `LOG_LEVEL`).
   - `GatewayMain` lädt die Config, hält die SPS-Verbindung, startet den HTTP-Server mit der Statusseite; läuft bis Strg+C.
-  - Tests: `ConfigLoaderTest`, 11 Tests, alle grün.
+  - Tests: `ConfigLoaderTest`, 14 Tests, alle grün. Fehlermeldungen nennen den Pfad des falschen Schlüssels.
 - **SPS-Anbindung (`plc`) fertig** – Interface `Sps` (für `dome`), Umsetzung `MiloSps`.
   - Zustände: GETRENNT → VERBINDET (Sitzung steht, Werte gelesen) → VERBUNDEN (erst nach einem **echten**
     Livebit-Wechsel) bzw. LIVEBIT_AUSGEFALLEN (Livebit > `plc.livebitTimeoutMs` unverändert). Nur VERBUNDEN = gültig.
@@ -32,14 +32,28 @@
 - **Statusseite (Weboberfläche, nur lesen) fertig** – `http://<IPC>:11111/` (am Entwicklungsrechner `http://localhost:11111/`).
   - Ein HTTP-Server (Javalin, Paket `http`) für alles auf `alpaca.bindAddress`/`alpaca.httpPort`; Module melden ihre
     Routen an (`HttpModul`). Weboberfläche unter `/`, eigene API unter `/orbyx/v1/...`, später Alpaca unter `/api/v1/...`.
-  - `dome.Kuppel` (erster, nur lesender Teil): reicht Zustand und Rohwerte für die Diagnose durch (Regel 6).
-  - `api.StatusApi`: `GET /orbyx/v1/status` (JSON) und `GET /orbyx/v1/status/stream` (Server-Sent Events,
-    Änderungen gebündelt alle 250 ms, `ping` alle 5 s). Keine Zugangsdaten in den Antworten.
+  - `api.StatusApi`: `GET /orbyx/v1/status` (JSON: `gateway`, `sps`, `kuppel` = umgerechnete Werte aus `dome`,
+    `werte` = Rohwerte) und `GET /orbyx/v1/status/stream` (Server-Sent Events, Änderungen gebündelt alle 250 ms,
+    `ping` alle 5 s). Keine Zugangsdaten in den Antworten. Seite zeigt auch Shutter-Status und Home-Position.
   - Seite: reines HTML/CSS/JS ohne Framework und ohne Internet, im JAR. Kacheln Sicherheit, Betrieb, Drehen (mit
     Kompass), Shutter, Licht & Geräte, Klima; aufklappbare Tabelle aller 57 Rohwerte (Änderungen blitzen auf).
     Ungültige Werte werden ausgegraut, „Gateway nicht erreichbar“ nach 12 s ohne Nachricht. Dunkles Design.
   - Tests: `StatusApiTest` (5, mit `FakeSps` ohne OPC UA). Ende-zu-Ende geprüft: Simulator + Gateway, Stream liefert
     live, nach Simulator-Ende sofort GETRENNT; Seite im Browser ohne JS-Fehler.
+- **Kuppel-Logik (`dome`) fertig** – `Kuppel` ist die einzige Stelle für Status und Befehle (Alpaca, API, Web).
+  - Status `KuppelStatus` in echten Einheiten (Azimut 0–360°, Shutter °, °/s, °C, %; unbekannt = `null`), Slewing,
+    AtHome (referenziert + steht + Home-Azimut ± Toleranz), `ShutterStatus` 0–4 (offen/zu über Winkel ± Toleranz,
+    öffnet/schließt aus letztem Befehl bzw. Positionsänderung, sonst Fehler).
+  - Befehle: SlewToAzimuth, AbortSlew, FindHome, OpenShutter, CloseShutter, Reset, Local/Remote anwählen,
+    Licht (4×)/Lüfter/Heizung schalten. Ergebnis `BefehlErgebnis` (ausgeführt/abgelehnt/Fehler, Fehlerart passend zu
+    Alpaca, Grund, was geschrieben wurde); `BefehlBeobachter` bekommt jeden Befehl (Haken für CommandEvent/MQTT).
+  - Prüfungen: Nur-Lese-Modus, Verbindung, Wertebereich, Not-Halt, Summenalarm, Luke, Remote, Bereit, Wetter
+    (Öffnen). Unbekannt = nicht in Ordnung. Abgelehnt = nichts geschrieben. AbortSlew nie durch Freigaben gesperrt.
+  - Handshake: Startbit muss vorher 0 sein; Sollwerte, dann Startbit; Quittung abwarten. Ohne Quittung: Startbit
+    zurücknehmen (0 schreiben), Fehler melden, nie wiederholen. Geräte: erfolgreich erst mit passender Rückmeldung.
+  - Alles Unsichere in `dome:` der Config (siehe Entscheidungen 2026-12-22).
+  - Tests: `KuppelTest` (26, mit `FakeSps`) und `KuppelSimulatorTest` (5, Ende zu Ende über OPC UA: Drehen, Shutter,
+    Not-Halt während der Fahrt ohne Wiederanlauf nach Reset, Local-Betrieb, Stopp). Alle grün.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
   - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
     (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
@@ -57,13 +71,12 @@
   - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
-2. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
+1. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery) auf `Kuppel`. Vorher Fehlerfälle aus
    https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
-3. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
+2. **`api` + Weboberfläche**: eigene REST-API (Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
-4. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
-5. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
+3. **`events` + `mqtt`**: CommandEvent-Verteiler (hängt an `BefehlBeobachter`), asynchroner MQTT-Sender.
+4. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
 ## Entscheidungen
 - 2026-12-18: Hauptbranch heißt `main` (GitHub: InnovaPaul/kuppel-gateway, `master` gelöscht).
@@ -96,6 +109,19 @@
   `/orbyx/v1/...`, damit sie nie mit Alpaca-Pfaden kollidiert. Live-Werte per Server-Sent Events (einfacher als
   WebSocket, Browser verbindet selbst neu). Weboberfläche ohne externe Dateien (CDN), dunkel, vorerst nur Deutsch.
   Roter Nachtmodus wieder entfernt (nicht gewünscht).
+- 2026-12-22: **Grundsatz: Unsicheres in die Config** (CLAUDE.md Regel 10). Alles, was an der echten Anlage noch
+  nicht feststeht, ist in `config/gateway.yaml` einstellbar; fehlt ein Schalter, gilt der sichere Wert.
+  Damit sind die Plan-Fragen zu `dome` als Schalter in `dome.freigaben` gelöst (eingestellt wie vorgeschlagen):
+  Bewegung nur bei Remote (`bewegungNurRemote: true`), Licht/Lüfter/Heizung auch im Local-Betrieb
+  (`geraeteNurRemote: false`), Öffnen nur bei Wetter OK (Schließen immer), Drehen und Shutter bei offener
+  Sicherheitsluke gesperrt (`drehenBeiOffenerLuke`/`shutterBeiOffenerLuke: false`, Klärung offen),
+  Remote-Anwählen durch das Gateway gesperrt (`remoteAnwaehlenErlaubt: false`). Ebenfalls einstellbar: wer Startbits
+  zurücksetzt (`sps`/`gateway`), Quittungszeit, Geräte-Schaltart (`zustand`/`umschalten`), Shutter-Winkel und
+  -Toleranz, Zwischenstellung (`fehler`/`offen`), Home-Azimut, Drehgeschwindigkeit.
+- 2026-12-22: Nicht unterstützt: Shutter im **Tippbetrieb**. Dabei müsste das Gateway das Bit während der ganzen
+  Fahrt halten – fällt das Gateway aus, fährt die Kuppel weiter. Erst mit Gateway-Livebit und Ausfallverhalten der SPS.
+- 2026-12-22: Ohne Quittung nimmt das Gateway das Startbit zurück (schreibt 0). Sonst könnte eine SPS mit
+  Zustands-Auslösung den Befehl später unerwartet ausführen (z. B. nach einem Reset). Das ist kein Wiederholen.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -103,6 +129,10 @@
 - Reagiert die SPS auf die steigende Flanke oder auf den Zustand 1? (Bei „Zustand“ + Bit bleibt stehen fährt die
   Kuppel nach einem Reset wieder los – Test `zustandsAusloesungFaehrtNachResetWiederLos`.)
 - `bShutter_open`/`bShutter_close`: Startbefehl oder Tippbetrieb? (Excel: „0=keine Bewegung, 1=öffnen“)
+  Das Gateway unterstützt derzeit nur Startbefehl.
+- Darf bei offener Sicherheitsluke gedreht bzw. der Shutter gefahren werden? (Config: gesperrt)
+- Licht/Lüfter/Heizung: Bit = Zustand oder Impuls zum Umschalten? (`...EinAus` klingt nach Umschalten; Config: zustand)
+- Wird `IN_SollwerteDrehen.iGeschwindigkeitDrehen` von der SPS ausgewertet? (Config schreibt 3 °/s vor jedem Start)
 - Shutter-Winkel offen/zu und Geschwindigkeiten der echten Anlage (Simulator nutzt Testwerte).
 - Belegung von wAlarmword/wWarnword.
 - Shutter offen/zu: Endschalter oder Positionswert?
@@ -138,3 +168,5 @@
   Livebit-Wert zählte als Wechsel (SPS wäre ohne Lebenszeichen als VERBUNDEN gegolten); Test `ohneLivebitWechselNieVerbunden`.
 - 2026-12-22: Statusseite umgesetzt (53 Tests grün). Entscheidungen zu den Plan-Fragen: ein Port, vorerst nur Deutsch;
   Nachtmodus danach wieder entfernt.
+- 2026-12-22: Kuppel-Logik `dome` umgesetzt (87 Tests grün, davon 5 Ende zu Ende gegen den Simulator).
+  Nebenbei: `MiloSps` meldet beim regulären Beenden nicht mehr fälschlich „Sitzung verloren“.

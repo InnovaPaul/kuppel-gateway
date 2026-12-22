@@ -106,7 +106,24 @@ function anzeigen(daten) {
   document.getElementById("kompass-soll").setAttribute("transform", "rotate(" + ((soll ?? 0) / 100) + ")");
   document.getElementById("kompass-soll").style.visibility = soll == null ? "hidden" : "visible";
 
+  kuppelAnzeigen(daten.kuppel);
   rohwerte(daten);
+}
+
+const SHUTTER = {
+  OFFEN: ["offen", "aktiv"], ZU: ["zu", "ok"], OEFFNET: ["öffnet", "aktiv"],
+  SCHLIESST: ["schließt", "aktiv"], FEHLER: ["Fehler / unklar", "bad"],
+};
+
+// Abgeleitete Werte aus der Kuppel-Logik (dome)
+function kuppelAnzeigen(k) {
+  const s = document.getElementById("shutter-status");
+  const [text, klasse] = k ? (SHUTTER[k.shutterStatus] || [k.shutterStatus, "neutral"]) : ["–", "unbekannt"];
+  s.textContent = text;
+  setzeKlasse(s, "wert", klasse);
+  const h = document.getElementById("at-home");
+  h.textContent = k && k.atHome ? "ja" : "nein";
+  setzeKlasse(h, "wert", k && k.atHome ? "ok" : "neutral");
 }
 
 function rohwerte(daten) {

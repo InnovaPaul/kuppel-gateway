@@ -93,6 +93,43 @@ plc:
       iTemperaturOben: 'ns=3;s="DB_Ascom"."OUT_IO"."iTemperaturOben"'
       iTemperaturUnten: 'ns=3;s="DB_Ascom"."OUT_IO"."iTemperaturUnten"'
 
+# Kuppel-Logik. Grundsatz: Was an der echten Anlage noch nicht feststeht, ist hier einstellbar.
+# Fehlt ein Schalter, gilt der SICHERE Wert (Einschränkung an, Erlaubnis aus). Werte unten = Testwerte Simulator.
+dome:
+  befehle:
+    # Wer setzt Startbits zurück? sps = die SPS, sobald sie den Befehl übernommen hat (Rücksetzen = Quittung)
+    #                            gateway = das Gateway nach impulsMs selbst (dann keine Quittung von der SPS)
+    startbitRuecksetzen: sps
+    quittungTimeoutMs: 2000     # so lange auf Quittung bzw. Rückmeldung warten; danach Fehler, KEINE Wiederholung
+    impulsMs: 500               # Impulsdauer bei startbitRuecksetzen: gateway bzw. schaltart: umschalten
+
+  # Wann Befehle erlaubt sind. Not-Halt und Summenalarm sperren Bewegungen immer (nicht abschaltbar).
+  freigaben:
+    bewegungNurRemote: true             # Drehen/Shutter/Referenzieren nur bei Remote-Betrieb
+    bewegungNurWennBereit: true         # Bewegung nur, wenn die SPS "bereit" meldet
+    geraeteNurRemote: false             # Licht/Lüfter/Heizung auch im Local-Betrieb schaltbar
+    shutterOeffnenNurBeiWetterOk: true  # Öffnen nur bei Wetterstation OK (Schließen immer erlaubt)
+    drehenBeiOffenerLuke: false         # Drehen trotz offener Sicherheitsluke? (Klärung offen)
+    shutterBeiOffenerLuke: false        # Shutter fahren trotz offener Sicherheitsluke? (Klärung offen)
+    remoteAnwaehlenErlaubt: false       # Gateway darf Remote-Betrieb anwählen (übernimmt evtl. von jemandem vor Ort)
+
+  drehen:
+    homeAzimutGrad: 0.0           # Azimut der Home-Position (AtHome)
+    toleranzGrad: 0.5             # Abweichung, die noch als "dort" gilt
+    geschwindigkeitGradProS: 3.0  # wird vor jedem Start geschrieben; 0 = nicht schreiben (SPS-Standard)
+
+  shutter:
+    zuGrad: 0.0                   # Testwert, echte Werte offen
+    offenGrad: 90.0               # Testwert, echte Werte offen
+    toleranzGrad: 1.0             # Abweichung, die noch als offen bzw. zu gilt
+    zwischenstellung: fehler      # Shutter steht zwischen offen und zu: fehler (ShutterError) oder offen
+    fehlerBeiSummenalarm: true    # ShutterStatus = Fehler, solange ein Summenalarm ansteht
+
+  geraete:
+    # Licht, Lüfter, Heizung: zustand = Bit ist der gewünschte Zustand (1 an, 0 aus)
+    #                         umschalten = ein Impuls schaltet um (nur gesendet, wenn die Rückmeldung abweicht)
+    schaltart: zustand
+
 alpaca:
   # Keine Alpaca-Discovery: IP und Port werden beim Kunden einmalig fest in der Teleskopsoftware eingetragen.
   # Adresse, auf der das Gateway lauscht: "0.0.0.0" = alle Netzwerkkarten, oder die feste IP des Gateways.

@@ -1,5 +1,8 @@
 package at.innovametall.orbyx.api;
 
+import at.innovametall.orbyx.config.ConfigException;
+import at.innovametall.orbyx.config.ConfigLoader;
+import at.innovametall.orbyx.config.DomeConfig;
 import at.innovametall.orbyx.dome.Kuppel;
 import at.innovametall.orbyx.http.HttpServer;
 import at.innovametall.orbyx.plc.FakeSps;
@@ -15,6 +18,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -46,10 +50,18 @@ class StatusApiTest {
         return n;
     }
 
+    private static DomeConfig dome() {
+        try {
+            return new ConfigLoader(n -> null).load(Path.of("config", "gateway.yaml")).dome();
+        } catch (ConfigException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @BeforeEach
     void starten() {
         sps = new FakeSps();
-        StatusApi api = new StatusApi(new Kuppel(sps, NODES), true, "opc.tcp://sps:4840", "test");
+        StatusApi api = new StatusApi(new Kuppel(sps, dome(), true, NODES), true, "opc.tcp://sps:4840", "test");
         server = new HttpServer("127.0.0.1", 0, List.of(api));
         server.start();
     }

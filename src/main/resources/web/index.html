@@ -82,6 +82,8 @@
           <dd><span class="wert" data-bool="OUT_Status.bDrehenBewegung" data-ja="dreht" data-nein="steht" data-ja-klasse="aktiv" data-nein-klasse="neutral"></span></dd>
           <dt>In Position</dt>
           <dd><span class="wert" data-bool="OUT_Status.bDrehenInPosition" data-ja="ja" data-nein="nein" data-ja-klasse="ok" data-nein-klasse="neutral"></span></dd>
+          <dt>Home-Position</dt>
+          <dd><span class="wert" id="at-home"></span></dd>
         </dl>
       </div>
     </div>
@@ -91,6 +93,8 @@
     <h2>Shutter</h2>
     <div class="gross"><span data-zahl="OUT_IstwerteShutter.diPositionShutter" data-faktor="100" data-stellen="1" data-einheit="°"></span></div>
     <dl class="zeilen eng">
+      <dt>Status</dt>
+      <dd><span class="wert" id="shutter-status"></span></dd>
       <dt>Soll</dt>
       <dd><span class="wert" data-zahl="IN_SollwerteShutter.diPositionShutter" data-faktor="100" data-stellen="1" data-einheit="°"></span></dd>
       <dt>Geschwindigkeit</dt>

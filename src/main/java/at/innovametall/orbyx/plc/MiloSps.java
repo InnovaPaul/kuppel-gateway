@@ -206,6 +206,7 @@ public final class MiloSps implements Sps {
                 public void onSessionInactive(UaSession session) {
                     sitzungAktiv = false;
                     werteVerwerfen();
+                    if (beendet) return; // regulär beendet: close() meldet GETRENNT selbst
                     zustandSetzen(SpsZustand.GETRENNT, "OPC-UA-Sitzung verloren – Milo verbindet neu");
                 }
             });

@@ -26,6 +26,24 @@ class ConfigLoaderTest {
                 OUT_Status:
                   bLivebit: 'ns=3;s="DB_Ascom"."OUT_Status"."bLivebit"'
                   bNotHalt: 'ns=3;s="DB_Ascom"."OUT_Status"."bNotHalt"'
+            dome:
+              befehle:
+                startbitRuecksetzen: sps
+                quittungTimeoutMs: 2000
+                impulsMs: 500
+              freigaben:
+                geraeteNurRemote: false
+              drehen:
+                homeAzimutGrad: 0.0
+                toleranzGrad: 0.5
+                geschwindigkeitGradProS: 3.0
+              shutter:
+                zuGrad: 0.0
+                offenGrad: 90.0
+                toleranzGrad: 1.0
+                zwischenstellung: fehler
+              geraete:
+                schaltart: zustand
             alpaca:
               bindAddress: "192.168.10.5"
               httpPort: 11111
@@ -136,5 +154,44 @@ class ConfigLoaderTest {
         assertTrue(config.plc().nodes().get("OUT_Status").containsKey("bLivebit"));
         assertFalse(config.plc().nodes().get("IN_Steuerung").containsKey("bLocalBetriebAktiv"),
                 "Variablen mit vermutlichem Kopierfehler dürfen nicht konfiguriert sein");
+    }
+
+    @Test
+    void domeWerteUndEnumsOhneGrossKleinschreibung() throws Exception {
+        DomeConfig d = loader(ENV).parse(VALID).dome();
+        assertEquals(DomeConfig.Ruecksetzen.SPS, d.befehle().startbitRuecksetzen());
+        assertEquals(DomeConfig.Schaltart.ZUSTAND, d.geraete().schaltart());
+        assertEquals(DomeConfig.Zwischenstellung.FEHLER, d.shutter().zwischenstellung());
+        assertEquals(90.0, d.shutter().offenGrad());
+        assertFalse(d.freigaben().geraeteNurRemote(), "ausdrücklich gesetzt");
+    }
+
+    @Test
+    void fehlendeFreigabenSindSicher() throws Exception {
+        DomeConfig.Freigaben f = loader(ENV).parse(VALID).dome().freigaben();
+        assertTrue(f.bewegungNurRemote());
+        assertTrue(f.bewegungNurWennBereit());
+        assertTrue(f.shutterOeffnenNurBeiWetterOk());
+        assertFalse(f.drehenBeiOffenerLuke());
+        assertFalse(f.shutterBeiOffenerLuke());
+        assertFalse(f.remoteAnwaehlenErlaubt());
+        String ohneFreigaben = VALID.replace("  freigaben:\n    geraeteNurRemote: false\n", "");
+        assertTrue(loader(ENV).parse(ohneFreigaben).dome().freigaben().geraeteNurRemote());
+    }
+
+    @Test
+    void unsinnigeDomeWerteSindFehler() {
+        String yaml = VALID
+                .replace("quittungTimeoutMs: 2000", "quittungTimeoutMs: 0")
+                .replace("homeAzimutGrad: 0.0", "homeAzimutGrad: 360.0")
+                .replace("offenGrad: 90.0", "offenGrad: 1.5")
+                .replace("startbitRuecksetzen: sps", "startbitRuecksetzen: niemand");
+        ConfigException e = assertThrows(ConfigException.class, () -> loader(ENV).parse(yaml));
+        assertTrue(e.getMessage().contains("startbitRuecksetzen") && e.getMessage().contains("niemand"), e.getMessage());
+        String ohneEnum = yaml.replace("startbitRuecksetzen: niemand", "startbitRuecksetzen: SPS");
+        e = assertThrows(ConfigException.class, () -> loader(ENV).parse(ohneEnum));
+        assertTrue(e.getMessage().contains("quittungTimeoutMs"), e.getMessage());
+        assertTrue(e.getMessage().contains("homeAzimutGrad"), e.getMessage());
+        assertTrue(e.getMessage().contains("zu nah"), e.getMessage());
     }
 }

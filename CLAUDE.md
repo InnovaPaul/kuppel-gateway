@@ -71,6 +71,9 @@ scripts/       Alpyca-Testskripte, systemd-Unit
 9. **Projektstand in `docs/STAND.md`.** Zu Beginn jeder Sitzung lesen. Nach jedem abgeschlossenen Schritt, jeder
    Entscheidung und vor jedem Commit nachführen (Stand, nächste Schritte, Entscheidungen, offene Fragen) und mit
    committen – damit jede Sitzung (Terminal oder App) weiß, wo wir stehen.
+10. **Unsicheres in die Config.** Werte und Verhalten, die an der echten Anlage noch nicht feststehen (Winkel,
+   Toleranzen, Zeiten, Handshake, Freigaben ...), kommen in `config/gateway.yaml` statt in den Code – damit sie
+   jederzeit von außen geändert werden können. Fehlt ein Schalter, gilt der **sichere** Wert.
 
 ## Alpaca-Geräte
 Referenz: `docs/ALPACA-REFERENZ.md` (Zusammenfassung von https://ascom-standards.org/api/ – v. a. „Dome Specific

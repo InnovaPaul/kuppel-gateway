@@ -53,6 +53,7 @@ public final class GatewayMain {
         }
 
         LOG.info("SPS: {}", config.plc());
+        LOG.info("Kuppel: {}", config.dome());
         LOG.info("Alpaca: {}", config.alpaca());
         LOG.info("MQTT: {}", config.mqtt());
         if (config.plc().readOnly()) {
@@ -60,7 +61,7 @@ public final class GatewayMain {
         }
 
         Sps sps = new MiloSps(config.plc());
-        Kuppel kuppel = new Kuppel(sps, config.plc().nodes());
+        Kuppel kuppel = new Kuppel(sps, config.dome(), config.plc().readOnly(), config.plc().nodes());
         StatusApi statusApi = new StatusApi(kuppel, config.plc().readOnly(), config.plc().endpointUrl(), version());
         HttpServer http = new HttpServer(config.alpaca().bindAddress(), config.alpaca().httpPort(), List.of(statusApi));
 

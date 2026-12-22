@@ -3,11 +3,13 @@ package at.innovametall.orbyx.config;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,9 +35,11 @@ public final class ConfigLoader {
     private static final Pattern PLACEHOLDER =
             Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}");
 
-    private final ObjectMapper mapper = new ObjectMapper(new YAMLFactory())
+    private final ObjectMapper mapper = YAMLMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
+            .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS) // "sps" und "SPS" sind gleich
+            .build();
 
     private final UnaryOperator<String> environment;
 
@@ -74,10 +78,25 @@ public final class ConfigLoader {
             }
             config = mapper.treeToValue(resolved, GatewayConfig.class);
         } catch (JsonProcessingException e) {
-            throw new ConfigException("Konfiguration fehlerhaft: " + e.getOriginalMessage(), e);
+            throw new ConfigException("Konfiguration fehlerhaft" + pfad(e) + ": " + e.getOriginalMessage(), e);
         }
         validate(config);
         return config;
+    }
+
+    /** Pfad des fehlerhaften Schlüssels, z. B. " bei dome.befehle.startbitRuecksetzen" (leer, wenn unbekannt). */
+    private static String pfad(JsonProcessingException e) {
+        if (!(e instanceof JsonMappingException m) || m.getPath().isEmpty()) return "";
+        StringBuilder p = new StringBuilder();
+        for (JsonMappingException.Reference r : m.getPath()) {
+            if (r.getFieldName() != null) {
+                if (!p.isEmpty()) p.append('.');
+                p.append(r.getFieldName());
+            } else if (r.getIndex() >= 0) {
+                p.append('[').append(r.getIndex()).append(']');
+            }
+        }
+        return p.isEmpty() ? "" : " bei " + p;
     }
 
     // ---- Umgebungsvariablen --------------------------------------------------------------------------
@@ -148,6 +167,8 @@ public final class ConfigLoader {
             }
         }
 
+        validateDome(errors, config.dome());
+
         AlpacaConfig alpaca = config.alpaca();
         if (alpaca == null) {
             errors.add("Abschnitt 'alpaca' fehlt");
@@ -172,6 +193,50 @@ public final class ConfigLoader {
 
         if (!errors.isEmpty()) {
             throw new ConfigException(format(errors));
+        }
+    }
+
+    private static void validateDome(List<String> errors, DomeConfig dome) {
+        if (dome == null) {
+            errors.add("Abschnitt 'dome' fehlt");
+            return;
+        }
+        if (dome.befehle() == null) {
+            errors.add("Abschnitt 'dome.befehle' fehlt");
+        } else {
+            requirePositive(errors, "dome.befehle.quittungTimeoutMs", dome.befehle().quittungTimeoutMs());
+            requirePositive(errors, "dome.befehle.impulsMs", dome.befehle().impulsMs());
+        }
+        if (dome.drehen() == null) {
+            errors.add("Abschnitt 'dome.drehen' fehlt");
+        } else {
+            requireRange(errors, "dome.drehen.homeAzimutGrad", dome.drehen().homeAzimutGrad(), 0, 360, false);
+            requireRange(errors, "dome.drehen.toleranzGrad", dome.drehen().toleranzGrad(), 0, 10, true);
+            requireRange(errors, "dome.drehen.geschwindigkeitGradProS", dome.drehen().geschwindigkeitGradProS(), 0, 300, true);
+        }
+        DomeConfig.Shutter s = dome.shutter();
+        if (s == null) {
+            errors.add("Abschnitt 'dome.shutter' fehlt");
+        } else {
+            requireRange(errors, "dome.shutter.zuGrad", s.zuGrad(), -360, 360, true);
+            requireRange(errors, "dome.shutter.offenGrad", s.offenGrad(), -360, 360, true);
+            requireRange(errors, "dome.shutter.toleranzGrad", s.toleranzGrad(), 0, 45, true);
+            if (s.zuGrad() != null && s.offenGrad() != null && s.toleranzGrad() != null
+                    && Math.abs(s.offenGrad() - s.zuGrad()) <= 2 * s.toleranzGrad()) {
+                errors.add("dome.shutter: offenGrad und zuGrad liegen zu nah beieinander (Toleranz "
+                        + s.toleranzGrad() + ")");
+            }
+        }
+    }
+
+    /** Wert muss vorhanden sein und in [min, max] liegen (max ausgeschlossen, wenn {@code maxInklusive} false). */
+    private static void requireRange(List<String> errors, String key, Double value, double min, double max,
+                                     boolean maxInklusive) {
+        if (value == null) {
+            errors.add(key + " fehlt");
+        } else if (value.isNaN() || value < min || (maxInklusive ? value > max : value >= max)) {
+            errors.add(key + " muss zwischen " + min + " und " + max + (maxInklusive ? "" : " (ausschließlich)")
+                    + " liegen: " + value);
         }
     }
 
