@@ -57,7 +57,7 @@
   - Alles Unsichere in `dome:` der Config (siehe Entscheidungen 2026-12-22).
   - Tests: `KuppelTest` (27, mit `FakeSps`) und `KuppelSimulatorTest` (5, Ende zu Ende über OPC UA: Drehen, Shutter,
     Not-Halt während der Fahrt ohne Wiederanlauf nach Reset, Local-Betrieb, Stopp). Alle grün.
-- **Alpaca (`alpaca`) fertig, ConformU noch nicht gelaufen** – auf demselben Port wie die Weboberfläche (11111).
+- **Alpaca (`alpaca`) fertig, ConformU Dome/0 bestanden** – auf demselben Port wie die Weboberfläche (11111).
   - `AlpacaServer` (HttpModul): `/api/v1/{typ}/{nr}/{methode}` (GET/PUT), Management (`apiversions`, `description`,
     `configureddevices`, UniqueID stabil aus Servername + Standort). Parameter ohne Groß-/Kleinschreibung,
     ClientTransactionID-Echo, fortlaufende ServerTransactionID. Unverständliche Anfrage → 400, unerwartet → 500.
@@ -71,9 +71,12 @@
     Kein Async (CanAsync = false), SetSwitchName → 0x400.
   - Tests: `AlpacaServerTest` (11, über HTTP mit `FakeSps`). Ende zu Ende mit curl gegen Simulator geprüft
     (Drehen auf 90°, Shutter öffnen, Licht, Temperatur, DeviceState, Absender im Log).
-  - **ConformU** (Windows): Gateway mit `plc.readOnly: false` gegen den Simulator starten, in ConformU
-    „Alpaca device“ `http://localhost:11111`, Dome 0 bzw. Switch 0 wählen, Prüfung starten. Die Fehlerfälle der
-    ASCOM-Doku (newdocs/dome.html, switch.html) wurden nur aus einer Zusammenfassung übernommen – ConformU klärt den Rest.
+  - **ConformU 4.6 Dome/0 gegen den Simulator: keine Fehler, Warnungen oder Issues**, alle Antwortzeiten im Ziel
+    (2026-12-22). Switch/0 noch nicht geprüft.
+  - **ConformU** (Windows): Gateway mit `plc.readOnly: false` gegen den Simulator starten. Gerät von Hand eintragen
+    (Discovery findet absichtlich nichts): Alpaca, `127.0.0.1`, Port `11111`, Gerätenummer 0, Alpaca-Version 1.
+    In den Einstellungen Shutter-Tests (`DomeOpenShutter`) bzw. Switch-Schalten (`SwitchEnableSet`) einschalten –
+    nur gegen den Simulator, nie an der echten Anlage ohne Aufsicht.
 - **SPS-Simulator (`sim/`) fertig** – Gradle-Teilprojekt, eigenes JAR `kuppel-sim-<version>-all.jar`.
   - OPC-UA-Server auf `opc.tcp://localhost:4840`, ohne Security, anonym. Namespace-Index 3, URI wie S7-1500
     (`http://www.siemens.com/simatic-s7-opcua`). Liest die 57 NodeIds aus `config/gateway.yaml`;
@@ -91,7 +94,7 @@
   - Tests: `KuppelModellTest` (23) und `SpsSimulatorTest` (6, echtes OPC UA mit Milo-Client), alle grün.
 
 ## Nächste Schritte (Vorschlag, Reihenfolge noch nicht bestätigt)
-1. **ConformU** gegen Dome/0 und Switch/0 laufen lassen (Entwickler, Windows) und Befunde beheben.
+1. **ConformU** gegen Switch/0 laufen lassen (Entwickler, Windows) und Befunde beheben.
 2. **`api` + Weboberfläche**: eigene REST-API (Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
    in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
 3. **`events` + `mqtt`**: CommandEvent-Verteiler (hängt an `BefehlBeobachter`), asynchroner MQTT-Sender.
@@ -194,3 +197,6 @@
   Nebenbei: `MiloSps` meldet beim regulären Beenden nicht mehr fälschlich „Sitzung verloren“.
 - 2026-12-22: Alpaca Dome/0, Switch/0 und Management umgesetzt (99 Tests grün). `dome` meldet Bewegungen jetzt
   sofort nach dem Befehl (neu: `dome.befehle.bewegungsstartMs`). Offene Fragen bleiben für später.
+- 2026-12-22: ConformU Dome/0 ohne Befund. Statusseite: Drehen-Kachel neu aufgeteilt (Kompass kleiner neben dem
+  Azimut, Werte darunter – passte vorher nicht in die Kachel), Kompassnadel nimmt über Nord den kurzen Weg,
+  Plakette „Nur-Lese-Modus“ wird wieder korrekt ausgeblendet (`[hidden]` galt nicht bei eigener `display`-Regel).

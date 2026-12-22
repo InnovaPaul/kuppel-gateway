@@ -14,6 +14,8 @@
 }
 
 * { box-sizing: border-box; }
+/* hidden muss auch bei Elementen mit eigener display-Regel (z. B. .plakette) gelten */
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -75,11 +77,13 @@ details.karte[open] summary::before { content: "▾ "; }
 
 .gross { font-size: 34px; font-weight: 600; line-height: 1.1; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 
-.drehen { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
-.kompass { width: 120px; height: 120px; }
+.drehen-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.kompass { width: 84px; height: 84px; flex: none; margin-top: -4px; }
 .kompass-ring { fill: none; stroke: var(--rand); stroke-width: 2; }
 .kompass-text { fill: var(--leise); font-size: 11px; text-anchor: middle; }
 .kompass-ist { stroke: var(--akzent); stroke-width: 3; stroke-linecap: round; transition: transform .25s linear; }
+/* Nadeln drehen um die Mitte (0,0 der viewBox); Winkel fortlaufend, damit sie über Nord den kurzen Weg nehmen */
+.kompass-ist, .kompass-soll { transform-box: view-box; transform-origin: 0 0; }
 .kompass-soll { stroke: var(--leise); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .kompass-mitte { fill: var(--text); }
 

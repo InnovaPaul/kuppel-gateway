@@ -60,7 +60,8 @@
 
   <section class="karte">
     <h2>Drehen</h2>
-    <div class="drehen">
+    <div class="drehen-kopf">
+      <div class="gross"><span data-zahl="OUT_IstwerteDrehen.diPositionDrehen" data-faktor="100" data-stellen="1" data-einheit="°"></span></div>
       <svg class="kompass" viewBox="-60 -60 120 120" aria-label="Azimut">
         <circle r="50" class="kompass-ring"/>
         <text y="-38" class="kompass-text">N</text>
@@ -71,9 +72,8 @@
         <line id="kompass-ist" x1="0" y1="0" x2="0" y2="-46" class="kompass-ist"/>
         <circle r="3" class="kompass-mitte"/>
       </svg>
-      <div>
-        <div class="gross"><span data-zahl="OUT_IstwerteDrehen.diPositionDrehen" data-faktor="100" data-stellen="1" data-einheit="°"></span></div>
-        <dl class="zeilen eng">
+    </div>
+    <dl class="zeilen eng">
           <dt>Soll</dt>
           <dd><span class="wert" data-zahl="IN_SollwerteDrehen.diPositionDrehen" data-faktor="100" data-stellen="1" data-einheit="°"></span></dd>
           <dt>Geschwindigkeit</dt>
@@ -85,8 +85,6 @@
           <dt>Home-Position</dt>
           <dd><span class="wert" id="at-home"></span></dd>
         </dl>
-      </div>
-    </div>
   </section>
 
   <section class="karte">

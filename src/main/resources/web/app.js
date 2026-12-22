@@ -101,10 +101,8 @@ function anzeigen(daten) {
   // Kompass
   const ist = wert(daten, "OUT_IstwerteDrehen.diPositionDrehen");
   const soll = wert(daten, "IN_SollwerteDrehen.diPositionDrehen");
-  document.getElementById("kompass-ist").setAttribute("transform", "rotate(" + ((ist ?? 0) / 100) + ")");
-  document.getElementById("kompass-ist").style.visibility = ist == null ? "hidden" : "visible";
-  document.getElementById("kompass-soll").setAttribute("transform", "rotate(" + ((soll ?? 0) / 100) + ")");
-  document.getElementById("kompass-soll").style.visibility = soll == null ? "hidden" : "visible";
+  nadel("kompass-ist", ist);
+  nadel("kompass-soll", soll);
 
   kuppelAnzeigen(daten.kuppel);
   rohwerte(daten);
@@ -124,6 +122,34 @@ function kuppelAnzeigen(k) {
   const h = document.getElementById("at-home");
   h.textContent = k && k.atHome ? "ja" : "nein";
   setzeKlasse(h, "wert", k && k.atHome ? "ok" : "neutral");
+}
+
+// Kompassnadel: fortlaufender Winkel, damit die Animation über Nord (359° -> 0°) den kurzen Weg nimmt
+const nadelWinkel = {};
+function nadel(id, wertX100) {
+  const el = document.getElementById(id);
+  if (wertX100 === null || wertX100 === undefined) {
+    el.style.visibility = "hidden";
+    return;
+  }
+  el.style.visibility = "visible";
+  const ziel = wertX100 / 100;
+  const alt = nadelWinkel[id];
+  let neu = ziel;
+  if (alt !== undefined) {
+    const diff = ((ziel - alt) % 360 + 540) % 360 - 180; // kürzester Weg, -180..180
+    neu = alt + diff;
+  }
+  nadelWinkel[id] = neu;
+  if (alt === undefined) {
+    // erster Wert nach dem Laden: ohne Animation setzen (sonst dreht sie von 0° den langen Weg)
+    el.style.transition = "none";
+    el.style.transform = "rotate(" + neu + "deg)";
+    el.getBoundingClientRect();
+    el.style.transition = "";
+    return;
+  }
+  el.style.transform = "rotate(" + neu + "deg)";
 }
 
 function rohwerte(daten) {
