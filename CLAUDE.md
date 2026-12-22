@@ -7,9 +7,11 @@ den Status zurück. Bisher war die Kuppel nur per CAN-Bus mit ASA-Teleskopen nut
 unabhängig vom Teleskop verkaufbar.
 
 ```
-Teleskopsoftware (Alpaca-Client) --HTTP/UDP--> Gateway (dieses Programm) --OPC UA--> SPS S7-1500 --> Kuppel
-                                                     \--MQTT--> MQTT-Broker (Protokoll aller Befehle)
+Teleskopsoftware (Alpaca-Client) --HTTP--> Gateway (dieses Programm) --OPC UA--> SPS S7-1500 --> Kuppel
+Browser (Weboberfläche)          --HTTP--/        \--MQTT--> MQTT-Broker (Protokoll aller Befehle)
 ```
+Das Gateway läuft auf einem IPC **ohne Bildschirm** als systemd-Dienst. Bedient und beobachtet wird es über eine
+**Weboberfläche**, die das Gateway selbst ausliefert (Browser auf einem anderen Rechner im Netz).
 
 ## Technik
 - Java 21, Gradle (Kotlin DSL, Wrapper), Paket `at.innovametall.orbyx`
@@ -32,7 +34,9 @@ docs/STAND.md              Projektstand: wo wir stehen, was als Nächstes kommt,
 config/gateway.yaml        SPS-Adresse, NodeIds, Ports, MQTT – alles Konfigurierbare hier
 src/main/java/at/innovametall/orbyx/
   alpaca/      REST-Server: Dome, Switch, Management-API (Alpaca API v1)
-  api/         Eigene REST-API für kuppelspezifische Funktionen (Licht, Lüfter, ...) – Basis der späteren Kunden-Webseite
+  api/         Eigene REST-API für Status, Steuerung und kuppelspezifische Funktionen (Licht, Lüfter, ...) –
+               Grundlage der Weboberfläche
+src/main/resources/web/    Weboberfläche (statische Dateien, im JAR enthalten, vom Gateway ausgeliefert)
   dome/        Kuppel-Logik: Befehle, Einheiten, Status – kennt weder HTTP noch OPC UA
   plc/         OPC-UA-Client (Milo): Verbindung, Reconnect, Abos (Subscriptions), Status-Cache, Schreiben
   events/      CommandEvent + Verteiler (jeder Befehl an die SPS läuft hier durch)
@@ -74,6 +78,11 @@ Exceptions mit fester Fehlernummer).
 - **Eigene REST-API (`api/`)**: dieselben kuppelspezifischen Funktionen über eigene Methoden, später Grundlage einer
   Webseite für die Kunden. Switch/0 und eigene API nutzen dieselbe Logik in `dome` – keine doppelte Implementierung.
 - `Action`/`SupportedActions` nur für Sonderfälle (z. B. Reset, Demo-Modus).
+- **Weboberfläche** (über `api/`): Status live, Steuerung, Diagnose (SPS-Rohwerte, letzte Befehle, MQTT-Status,
+  aktive Config). Zuerst eine reine Statusseite (nach der SPS-Anbindung), Steuerung später mit der eigenen API.
+  Später auch Grundlage der Kunden-Webseite. **Vorerst ohne Login** – nur in einem abgeschotteten Netz betreiben;
+  Login folgt. Befehle aus der Oberfläche laufen über `dome` mit denselben Sicherheitsprüfungen wie Alpaca-Befehle
+  (Nur-Lese-Modus, Verbindung, Not-Halt usw.) und werden als CommandEvent protokolliert (`quelle: "web"`).
 - **Keine Alpaca-Discovery** (kein UDP-Port 32227): IP und Port des Gateways werden beim Kunden einmalig fest in
   der Teleskopsoftware eingetragen. Lauschadresse und Port stehen in `config/gateway.yaml` (`alpaca.bindAddress`,
   `alpaca.httpPort`).

@@ -4,7 +4,7 @@
 > jeder Entscheidung und vor jedem Commit nachführen: „Aktueller Stand“, „Nächste Schritte“, „Entscheidungen“
 > und „Offene Fragen“. Kurz halten, Erledigtes ins Protokoll unten verschieben. Datum im Format JJJJ-MM-TT.
 
-**Zuletzt aktualisiert:** 2026-12-18
+**Zuletzt aktualisiert:** 2026-12-22
 
 ## Aktueller Stand
 - **Phase 1 (Projektgerüst) abgeschlossen** und auf GitHub (`main`).
@@ -24,10 +24,12 @@
    Livebit toggelt, einfache Bewegungslogik (Drehen, Shutter). Voraussetzung für alles Weitere (Regel 5).
 2. **`plc`**: OPC-UA-Client – Verbindung, Reconnect, Abos, Status-Cache, Schreiben mit Nur-Lese-Sperre,
    Livebit-Überwachung. Interface für `dome`.
+   **Danach: einfache Statusseite** (Weboberfläche, nur lesen) als Hilfe beim Entwickeln gegen den Simulator.
 3. **`dome`**: Kuppel-Logik und Einheiten (° x 100 usw.), ShutterStatus-Ableitung, sichere Fehlerzustände.
 4. **`alpaca`**: Dome/0, Switch/0, Management-API (keine Discovery). Vorher Fehlerfälle aus
    https://ascom-standards.org/newdocs/dome.html auswerten (siehe `docs/ALPACA-REFERENZ.md`).
-5. **`api`**: eigene REST-API für Licht, Lüfter, Heizung usw. (Grundlage der späteren Kunden-Webseite).
+5. **`api` + Weboberfläche**: eigene REST-API (Status, Steuerung, Licht, Lüfter, Heizung usw.) und Steuerung
+   in der Weboberfläche (später auch Grundlage der Kunden-Webseite).
 6. **`events` + `mqtt`**: CommandEvent-Verteiler, asynchroner MQTT-Sender.
 7. ConformU-Prüfung, Alpyca-Testskripte, systemd-Unit in `scripts/`.
 
@@ -47,6 +49,10 @@
   dieselbe Logik in `dome`.
 - 2026-12-18: Aufbau des Alpaca-Codes nach Vorbild alpyca (Basisklasse + Gerät, Exceptions mit Fehlernummer).
   Zusammenfassung der API in `docs/ALPACA-REFERENZ.md`.
+- 2026-12-22: **Weboberfläche** statt Desktop-Programm: das Gateway liefert sie selbst aus (`src/main/resources/web/`).
+  Der IPC läuft **ohne Bildschirm**; bedient wird per Browser von einem anderen Rechner im Netz.
+  Zuerst eine reine Statusseite (nach Schritt 2), Steuerung mit der eigenen API (Schritt 5).
+  **Vorerst ohne Login** (nur in abgeschottetem Netz betreiben); Befehle laufen über `dome` mit allen Sicherheitsprüfungen.
 
 ## Offene Fragen (an Kunde/SPS-Seite – nicht raten)
 - NodeIds des DB_Ascom (Namespace-Index, genaue Namen, z. B. mit `/` in `bDrehantriebNullen/Referenzieren`)
@@ -58,6 +64,8 @@
 - OPC-UA-Sicherheit (Policy, Benutzer, Zertifikate)
 - MQTT-Broker und Topic-Format
 - Eigene REST-API: Pfade/Format, Absicherung (Login?) – klären, wenn die Kunden-Webseite ansteht
+- Weboberfläche: eigener Port oder derselbe wie Alpaca? Login/Rollen (Service, Kunde) – wann? Soll Steuern über
+  die Weboberfläche per Config abschaltbar sein (zusätzlich zu `plc.readOnly`)?
 - Inhalt der Kick-off-Mail (`docs/KickOff Ascom.msg`) ist noch nicht ausgewertet (Outlook-Format, nur lokal).
 
 ## Hinweise für die Entwicklung
@@ -70,3 +78,4 @@
   nach GitHub gepusht, Branch `master` → `main` umbenannt, `STAND.md` angelegt.
 - 2026-12-18: Discovery gestrichen, `alpaca.bindAddress` in die Config aufgenommen (11 Tests grün).
 - 2026-12-18: Alpaca-API und alpyca ausgewertet → `docs/ALPACA-REFERENZ.md`; Entscheidung Switch/0 + eigene API.
+- 2026-12-22: Entscheidung Weboberfläche (IPC ohne Bildschirm, vorerst ohne Login, Statusseite früh).
